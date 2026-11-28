@@ -16,23 +16,60 @@ export const INTERVALS = {
   'b5':  { steps: 4, semis: 6,  label: '♭5' },
   '5':   { steps: 4, semis: 7,  label: '5' },
   '#5':  { steps: 4, semis: 8,  label: '♯5' },
+  '6':   { steps: 5, semis: 9,  label: '6' },
   'bb7': { steps: 6, semis: 9,  label: '♭♭7' },
   'b7':  { steps: 6, semis: 10, label: '♭7' },
   '7':   { steps: 6, semis: 11, label: '7' },
 };
 
-// Chord types. `suffix` is appended to the root to form the chord symbol.
+// Chord qualities (first selector row). Each chord type belongs to one quality and
+// adds an extension on top of it (second selector row).
+export const QUALITIES = [
+  { id: 'maj', name: 'Major' },
+  { id: 'min', name: 'Minor' },
+  { id: 'dim', name: 'Dim' },
+  { id: 'aug', name: 'Aug' },
+];
+
+// Extensions, in display order ('triad' = no extension). `ext` ids are shared across qualities so the
+// extension can be kept when switching quality (e.g. C7 -> Cm7 -> Cø7).
+export const EXTENSIONS = ['triad', '6', '7', 'maj7', 'dim7'];
+
+// Chord types. `suffix` is appended to the root to form the chord symbol,
+// `extName` labels the extension button (triads have none).
 // To add a chord type, add an entry here (and new intervals above if needed).
 export const CHORD_TYPES = [
-  { id: 'maj',   name: 'Major', suffix: '',     intervals: ['1', '3', '5'] },
-  { id: 'min',   name: 'Minor', suffix: 'm',    intervals: ['1', 'b3', '5'] },
-  { id: '7',     name: '7',     suffix: '7',    intervals: ['1', '3', '5', 'b7'] },
-  { id: 'maj7',  name: 'maj7',  suffix: 'maj7', intervals: ['1', '3', '5', '7'] },
-  { id: 'm7',    name: 'm7',    suffix: 'm7',   intervals: ['1', 'b3', '5', 'b7'] },
-  { id: 'm7b5',  name: 'm7♭5',  suffix: 'm7♭5', intervals: ['1', 'b3', 'b5', 'b7'] },
-  { id: 'dim7',  name: 'dim7',  suffix: '°7',   intervals: ['1', 'b3', 'b5', 'bb7'] },
-  { id: 'aug',   name: 'aug',   suffix: '+',    intervals: ['1', '3', '#5'] },
+  { id: 'maj',     quality: 'maj', ext: 'triad',                   suffix: '',      intervals: ['1', '3', '5'] },
+  { id: '6',       quality: 'maj', ext: '6',     extName: '6',     suffix: '6',     intervals: ['1', '3', '5', '6'] },
+  { id: '7',       quality: 'maj', ext: '7',     extName: '7',     suffix: '7',     intervals: ['1', '3', '5', 'b7'] },
+  { id: 'maj7',    quality: 'maj', ext: 'maj7',  extName: 'maj7',  suffix: 'maj7',  intervals: ['1', '3', '5', '7'] },
+  { id: 'min',     quality: 'min', ext: 'triad',                   suffix: 'm',     intervals: ['1', 'b3', '5'] },
+  { id: 'm6',      quality: 'min', ext: '6',     extName: '6',     suffix: 'm6',    intervals: ['1', 'b3', '5', '6'] },
+  { id: 'm7',      quality: 'min', ext: '7',     extName: '7',     suffix: 'm7',    intervals: ['1', 'b3', '5', 'b7'] },
+  { id: 'mMaj7',   quality: 'min', ext: 'maj7',  extName: 'maj7',  suffix: 'm(maj7)', intervals: ['1', 'b3', '5', '7'] },
+  { id: 'dim',     quality: 'dim', ext: 'triad',                   suffix: '°',     intervals: ['1', 'b3', 'b5'] },
+  { id: 'm7b5',    quality: 'dim', ext: '7',     extName: 'ø7',    suffix: 'm7♭5',  intervals: ['1', 'b3', 'b5', 'b7'] },
+  { id: 'dim7',    quality: 'dim', ext: 'dim7',  extName: '°7',    suffix: '°7',    intervals: ['1', 'b3', 'b5', 'bb7'] },
+  { id: 'aug',     quality: 'aug', ext: 'triad',                   suffix: '+',     intervals: ['1', '3', '#5'] },
+  { id: 'aug7',    quality: 'aug', ext: '7',     extName: '7',     suffix: '+7',    intervals: ['1', '3', '#5', 'b7'] },
+  { id: 'augMaj7', quality: 'aug', ext: 'maj7',  extName: 'maj7',  suffix: '+maj7', intervals: ['1', '3', '#5', '7'] },
 ];
+
+/** Chord types of one quality, in extension order. */
+export function typesForQuality(quality) {
+  return CHORD_TYPES.filter((t) => t.quality === quality)
+    .sort((a, b) => EXTENSIONS.indexOf(a.ext) - EXTENSIONS.indexOf(b.ext));
+}
+
+/**
+ * Chord type for `quality`, keeping extension `ext` if that quality has it,
+ * otherwise falling back to the closest one (dim7 <-> 7) or the triad.
+ */
+export function typeFor(quality, ext) {
+  const types = typesForQuality(quality);
+  const fallback = { dim7: '7', '6': 'triad', maj7: 'triad' }[ext];
+  return types.find((t) => t.ext === ext) || types.find((t) => t.ext === fallback) || types[0];
+}
 
 const mod = (n, m) => ((n % m) + m) % m;
 

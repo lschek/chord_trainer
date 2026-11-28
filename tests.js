@@ -2,7 +2,7 @@
 // Open http://localhost:8000/tests.html while server.py is running.
 
 import {
-  ROOTS, CHORD_TYPES, buildChord, parseNote, octaveFor, voicing,
+  ROOTS, CHORD_TYPES, INTERVALS, buildChord, typeFor, parseNote, octaveFor, voicing,
   analyzeFrequency, midiToFreq, findChordTone,
 } from './chords.js';
 import { detectPitch, NoteStabilizer } from './pitch.js';
@@ -43,6 +43,12 @@ const expected = {
   'Eb 7': ['Eb', 'G', 'Bb', 'Db'],
   'F# maj7': ['F#', 'A#', 'C#', 'E#'],
   'Db m7': ['Db', 'Fb', 'Ab', 'Cb'],
+  'C 6': ['C', 'E', 'G', 'A'],
+  'A m6': ['A', 'C', 'E', 'F#'],
+  'C mMaj7': ['C', 'Eb', 'G', 'B'],
+  'B dim': ['B', 'D', 'F'],
+  'C aug7': ['C', 'E', 'G#', 'Bb'],
+  'Ab augMaj7': ['Ab', 'C', 'E', 'G'],
 };
 for (const [key, notes] of Object.entries(expected)) {
   const [root, type] = key.split(' ');
@@ -54,7 +60,7 @@ const e7 = buildChord('E', '7');
 check('E7 symbol and interval labels', e7.symbol === 'E7' &&
   eq(e7.tones.map((t) => t.label), ['Root', '3', '5', '♭7']), e7.tones.map((t) => t.label).join(' '));
 
-// Structural check over all 12 x 8 chords: letters stack in thirds, pitch classes correct.
+// Structural check over all chords: letter names match the interval, pitch classes correct.
 let structuralOk = true, structuralDetail = '';
 for (const root of ROOTS) {
   for (const type of CHORD_TYPES) {
@@ -63,7 +69,7 @@ for (const root of ROOTS) {
     for (const t of chord.tones) {
       const n = parseNote(t.name);
       const stepsUp = (n.letterIndex - parseNote(root).letterIndex + 7) % 7;
-      const wantSteps = { 0: 0, 3: 2, 4: 2, 6: 4, 7: 4, 8: 4, 9: 6, 10: 6, 11: 6 }[t.semis];
+      const wantSteps = INTERVALS[t.interval].steps;
       if (n.pc !== (rootPc + t.semis) % 12 || stepsUp !== wantSteps) {
         structuralOk = false;
         structuralDetail = `${chord.symbol}: ${t.name}`;
@@ -71,7 +77,12 @@ for (const root of ROOTS) {
     }
   }
 }
-check('All 96 chords: correct pitch classes and letter names', structuralOk, structuralDetail);
+check(`All ${ROOTS.length * CHORD_TYPES.length} chords: correct pitch classes and letter names`,
+  structuralOk, structuralDetail);
+
+check('Quality switch keeps the extension', typeFor('min', '7').id === 'm7' &&
+  typeFor('dim', '7').id === 'm7b5' && typeFor('maj', 'dim7').id === '7' &&
+  typeFor('dim', 'maj7').id === 'dim' && typeFor('aug', '6').id === 'aug');
 
 section('Note / octave helpers');
 check('E1 (MIDI 28) octave', octaveFor(28, 'E') === 1);

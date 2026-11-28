@@ -1,12 +1,12 @@
 // app.js — UI wiring: chord selection, microphone loop, tuner, accompaniment controls.
 
 import {
-  ROOTS, CHORD_TYPES, buildChord, pretty, voicing, midiToFreq,
-  findChordTone, defaultName, octaveFor,
+  ROOTS, QUALITIES, CHORD_TYPES, buildChord, pretty, voicing, midiToFreq,
+  findChordTone, defaultName, octaveFor, getChordType, typesForQuality, typeFor,
 } from './chords.js';
 import { PitchDetector, NoteStabilizer } from './pitch.js';
 import { Accompaniment } from './audio.js';
-import { Metronome } from './metronome.js';
+import { Metronome, METERS } from './metronome.js';
 
 const $ = (id) => document.getElementById(id);
 const IN_TUNE_CENTS = 5;
@@ -30,12 +30,15 @@ const state = {
   a4: load('a4', 440),
   volume: load('volume', 0.6),
   bpm: load('bpm', 100),
+  meter: load('meter', '4/4'),
   chord: null,
 };
 if (!ROOTS.includes(state.root)) state.root = 'C';
 if (!CHORD_TYPES.some((t) => t.id === state.type)) state.type = 'maj';
 const validBpm = (bpm) => Number.isInteger(bpm) && bpm >= 30 && bpm <= 300;
 if (!validBpm(state.bpm)) state.bpm = 100;
+if (!METERS.some((m) => m.id === state.meter)) state.meter = '4/4';
+const meterAccents = () => METERS.find((m) => m.id === state.meter).accents;
 
 // ---------- audio context (created on first user gesture) ----------
 
@@ -48,7 +51,7 @@ function getAudio() {
     ctx = new AudioContext({ latencyHint: 'interactive' });
     accompaniment = new Accompaniment(ctx, { volume: state.volume });
     accompaniment.setChord(chordFrequencies());
-    metronome = new Metronome(ctx, state.bpm);
+    metronome = new Metronome(ctx, state.bpm, meterAccents());
   }
   return ctx;
 }
@@ -57,18 +60,21 @@ const chordFrequencies = () => voicing(state.chord).map((m) => midiToFreq(m, sta
 
 // ---------- chord selection ----------
 
-function renderChoices(container, items, isSelected, onPick) {
+// Radio-style button row. With `toggle`, the buttons are independent on/off buttons
+// (clicking the selected one again turns it off, see the extension row).
+function renderChoices(container, items, isSelected, onPick, { toggle = false } = {}) {
+  const attr = toggle ? 'aria-pressed' : 'aria-checked';
   container.replaceChildren(...items.map((item) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.setAttribute('role', 'radio');
+    if (!toggle) b.setAttribute('role', 'radio');
     b.textContent = item.label;
     b.addEventListener('click', () => onPick(item.value));
     b.dataset.value = item.value;
     return b;
   }));
   const update = () => {
-    for (const b of container.children) b.setAttribute('aria-checked', String(isSelected(b.dataset.value)));
+    for (const b of container.children) b.setAttribute(attr, String(isSelected(b.dataset.value)));
   };
   update();
   return update;
@@ -80,12 +86,32 @@ const updateRootButtons = renderChoices(
   (v) => v === state.root,
   (v) => selectChord(v, state.type),
 );
-const updateTypeButtons = renderChoices(
-  $('types'),
-  CHORD_TYPES.map((t) => ({ label: t.name, value: t.id })),
-  (v) => v === state.type,
-  (v) => selectChord(state.root, v),
+const updateQualityButtons = renderChoices(
+  $('qualities'),
+  QUALITIES.map((q) => ({ label: q.name, value: q.id })),
+  (v) => v === getChordType(state.type).quality,
+  (v) => selectChord(state.root, typeFor(v, getChordType(state.type).ext).id),
 );
+
+// The extension row (6, 7, maj7 …) depends on the quality, so it is rebuilt when the
+// quality changes. No extension selected = plain triad; clicking the active one removes it.
+let extQuality = null;
+let updateExtButtons = () => {};
+function renderExtensions() {
+  const { quality } = getChordType(state.type);
+  if (quality !== extQuality) {
+    extQuality = quality;
+    updateExtButtons = renderChoices(
+      $('extensions'),
+      typesForQuality(quality).filter((t) => t.ext !== 'triad')
+        .map((t) => ({ label: t.extName, value: t.id })),
+      (v) => v === state.type,
+      (v) => selectChord(state.root, v === state.type ? typeFor(quality, 'triad').id : v),
+      { toggle: true },
+    );
+  }
+  updateExtButtons();
+}
 
 function selectChord(root, type) {
   state.root = root;
@@ -94,7 +120,8 @@ function selectChord(root, type) {
   save('root', root);
   save('type', type);
   updateRootButtons();
-  updateTypeButtons();
+  updateQualityButtons();
+  renderExtensions();
 
   $('chord-symbol').textContent = pretty(state.chord.root) + state.chord.type.suffix;
   $('tones').replaceChildren(...state.chord.tones.map((t) => {
@@ -240,7 +267,6 @@ function analyse() {
 const micButton = $('mic-btn');
 function updateMicButton() {
   micButton.setAttribute('aria-pressed', String(micRunning));
-  micButton.textContent = micRunning ? 'Stop microphone' : 'Start microphone';
 }
 
 micButton.addEventListener('click', async () => {
@@ -269,7 +295,6 @@ $('acc-btn').addEventListener('click', async (e) => {
   if (accompaniment.playing) accompaniment.stop();
   else await accompaniment.start();
   btn.setAttribute('aria-pressed', String(accompaniment.playing));
-  btn.textContent = accompaniment.playing ? 'Stop chord' : 'Play chord';
 });
 
 $('volume').value = state.volume;
@@ -281,17 +306,79 @@ $('volume').addEventListener('input', (e) => {
 
 // ---------- metronome ----------
 
-$('bpm').value = state.bpm;
-$('bpm').addEventListener('change', (e) => {
-  const bpm = e.target.valueAsNumber;
+function setBpm(bpm) {
+  bpm = Math.round(bpm);
   if (!validBpm(bpm)) {
-    e.target.value = state.bpm;
+    $('bpm').value = state.bpm;
     return;
   }
   state.bpm = bpm;
+  $('bpm').value = bpm;
   save('bpm', bpm);
   if (metronome) metronome.bpm = bpm;
-});
+}
+
+$('bpm').value = state.bpm;
+$('bpm').addEventListener('change', (e) => setBpm(e.target.valueAsNumber));
+
+// −/+ buttons: tap for ±1, hold to keep changing.
+for (const [id, step] of [['bpm-down', -1], ['bpm-up', 1]]) {
+  const btn = $(id);
+  let repeat = null;
+  const stopRepeat = () => { clearTimeout(repeat); clearInterval(repeat); repeat = null; };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    btn.setPointerCapture?.(e.pointerId);
+    setBpm(Math.min(300, Math.max(30, state.bpm + step)));
+    repeat = setTimeout(() => {
+      repeat = setInterval(() => setBpm(Math.min(300, Math.max(30, state.bpm + step))), 70);
+    }, 400);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, stopRepeat);
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setBpm(Math.min(300, Math.max(30, state.bpm + step)));
+    }
+  });
+}
+
+function renderBeats() {
+  $('beats').replaceChildren(...meterAccents().map((a) => {
+    const d = document.createElement('span');
+    d.className = `beat accent${a}`;
+    return d;
+  }));
+}
+
+const updateMeterButtons = renderChoices(
+  $('meters'),
+  METERS.map((m) => ({ label: m.name, value: m.id })),
+  (v) => v === state.meter,
+  (v) => {
+    state.meter = v;
+    save('meter', v);
+    metronome?.setAccents(meterAccents());
+    updateMeterButtons();
+    renderBeats();
+  },
+);
+renderBeats();
+
+let shownBeat = -1;
+function animateBeats() {
+  if (!metronome?.playing) {
+    for (const d of $('beats').children) d.classList.remove('on');
+    shownBeat = -1;
+    return;
+  }
+  const beat = metronome.currentBeat();
+  if (beat !== shownBeat) {
+    shownBeat = beat;
+    [...$('beats').children].forEach((d, i) => d.classList.toggle('on', i === beat));
+  }
+  requestAnimationFrame(animateBeats);
+}
 
 $('metro-btn').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
@@ -301,7 +388,9 @@ $('metro-btn').addEventListener('click', async (e) => {
     if (metronome.playing) metronome.stop();
     else await metronome.start();
     btn.setAttribute('aria-pressed', String(metronome.playing));
-    btn.textContent = metronome.playing ? 'Stop metronome' : 'Start metronome';
+    btn.setAttribute('aria-expanded', String(metronome.playing));
+    $('metro-panel').hidden = !metronome.playing;
+    animateBeats();
   } catch (err) {
     setStatus(`Metronome unavailable: ${err.message}`);
   } finally {
@@ -322,6 +411,11 @@ $('a4').addEventListener('change', (e) => {
   save('a4', v);
   accompaniment?.setChord(chordFrequencies());
 });
+
+// On phones the dock is fixed at the bottom; keep the page scrollable past it.
+new ResizeObserver(([entry]) => {
+  document.documentElement.style.setProperty('--dock-h', `${entry.borderBoxSize[0].blockSize}px`);
+}).observe($('dock'));
 
 function setStatus(text) { $('status').textContent = text; }
 
