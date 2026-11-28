@@ -31,8 +31,8 @@ export const QUALITIES = [
   { id: 'aug', name: 'Aug' },
 ];
 
-// Extensions, in display order ('triad' = no extension). `ext` ids are shared across qualities so the
-// extension can be kept when switching quality (e.g. C7 -> Cm7 -> Cø7).
+// Extensions, in display order ('triad' = no extension). `ext` ids are shared across
+// qualities so the extension can be kept when switching quality (C7 -> Cm7 -> Cø7).
 export const EXTENSIONS = ['triad', '6', '7', 'maj7', 'dim7'];
 
 // Chord types. `suffix` is appended to the root to form the chord symbol,
@@ -142,6 +142,14 @@ export function freqToMidi(freq, a4 = 440) {
 
 export function midiToFreq(midi, a4 = 440) {
   return a4 * Math.pow(2, (midi - 69) / 12);
+}
+
+/**
+ * Deviation in cents (-600 … +600) of a fractional MIDI number from the nearest note
+ * with pitch class `pc` (0 = C … 11 = B), in any octave.
+ */
+export function centsFromPitchClass(midi, pc) {
+  return (mod(midi - pc + 6, 12) - 6) * 100;
 }
 
 /** Nearest semitone and deviation in cents (-50..+50). */

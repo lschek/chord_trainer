@@ -10,32 +10,49 @@ Pick a chord, play, and the app shows:
 - **how in tune it is** (−50 … +50 cents; ±5 cents counts as in tune).
 
 A chord tone can be out of tune and a wrong note can be perfectly in tune, so the two are
-shown separately. A sustained chord and a metronome can play along.
-
-Works on desktop and phone. Use **headphones** when the chord or metronome is playing, so
-the microphone hears only your bass.
+shown separately. A sustained chord and a metronome can play along. Use **headphones**
+when they play, so the microphone hears only your bass.
 
 ## Using it
 
 | Control | What it does |
 |---|---|
-| Root | The 12 roots, spelled as jazz musicians usually name them (D♭, E♭, F♯, A♭, B♭). |
-| Major / Minor / Dim / Aug | Chord quality. |
-| 6 / 7 / maj7 (Dim: ø7 / °7) | Optional extension on top of the triad. Tap again to remove it. It stays selected when you switch quality (C7 → Cm7 → Cø7). |
-| Microphone | Pitch detection, chord-tone highlighting and tuner. |
-| Chord | Sustained chord as a harmonic reference. |
-| Metronome | Starts the click and opens its settings: tempo (30–300 BPM, hold − / + to change faster) and meter (2/4, 3/4, 4/4, 5/4, 6/8, 7/8 or off). Beat 1 is accented and the dots show the current beat. In x/8 meters the BPM counts eighth notes. |
-| Chord volume, A4 | Accompaniment volume and tuning reference (default 440 Hz). |
+| Root, quality | The chord: 12 roots and Major / Minor / Dim / Aug. |
+| 6 / 7 / maj7 (Dim: ø7 / °7) | Optional extension on top of the triad; click again to remove it. It stays selected when you switch quality (C7 → Cm7 → Cø7). |
+| **Microphone** | Pitch detection, chord-tone highlighting and tuner. **Input** chooses the microphone (names appear after the first start), **Level** shows what it hears, **Calibrate** corrects this device's pitch reading (see below). |
+| **Chord** | Sustained chord as a harmonic reference, with its own volume. |
+| **Metronome** | Tempo 30–300 BPM (hold − / + to change faster), meter (2/4 … 7/8 or off) and volume. Beat 1 is accented; the dots show the current beat. In x/8 meters the BPM counts eighth notes. |
+| A4 (top right) | Tuning reference for the tuner and the chord (default 440 Hz). |
+| ☀ / ☾ (top right) | Light or dark colours (follows the system until you choose). |
 
 All settings are remembered in the browser.
 
 Notes are shown at **sounding pitch** (C4 = middle C), so the open strings are E1, A1, D2
-and G2. Bass music is written an octave higher. Chord tones are spelled correctly
+and G2; bass music is written an octave higher. Chord tones are spelled correctly
 (G♯ in E7, F♭ in B♭m7♭5); other notes use sharps, or flats in flat keys and F.
 
-**Microphone tips:** check the input level meter after starting the microphone. Laptop and
-phone microphones pick up the low E (41 Hz) mostly through its overtones. Detection still
-works, but a clip-on microphone near the bridge is steadier.
+### Calibration
+
+If two devices disagree about the same note, calibrate each of them against one trusted
+reference: choose the reference note (A by default), click **Calibrate** and play that
+note steadily (any octave) from a tuning fork, a tone generator or an instrument tuned to
+the A4 setting. The app measures how far off this device reads, shows it as **Offset**
+and corrects all later readings by that amount. **Reset** removes the correction. The
+offset is stored per device and only affects the tuner, not the chord.
+
+### Microphone tips
+
+- Check the **Level** meter after starting the microphone. Laptop and phone microphones
+  pick up the low E (41 Hz) mostly through its overtones; detection still works, but a
+  clip-on microphone near the bridge is steadier.
+- **iPhone / iPad (Safari):** with Bluetooth headphones such as AirPods, Safari uses their
+  microphone, which is made for speech and hardly picks up the bass. Choosing the device's
+  own microphone under **Input** makes iOS play the sound through the device speaker
+  instead. Wired headphones avoid both problems.
+- **iPhone / iPad (Safari):** starting the microphone switches iOS to a recording mode,
+  which briefly interrupts and slightly changes the sound that is playing. Start the
+  microphone before the chord to avoid the interruption. The ring/silent switch mutes the
+  chord and metronome.
 
 ## Running locally
 
@@ -49,25 +66,31 @@ This serves the app on <http://localhost:8000/> and opens it (`python3 server.py
 for another port, `--no-browser` to not open a tab). The microphone only works on
 `localhost` or HTTPS, so opening `index.html` from disk won't work.
 
-- **Tests:** <http://localhost:8000/tests.html> checks the spelling of all chords, note
-  conversions, and pitch detection on synthetic bass signals.
+- **Tests:** <http://localhost:8000/tests.html> checks chord spelling, note conversions,
+  pitch detection on synthetic bass signals, calibration, metronome timing and chord
+  playback.
 - **No bass at hand:** <http://localhost:8000/?simulate=41.2> replaces the microphone
-  with an inaudible test tone; `simulate(103.83)` in the console changes it.
+  with an inaudible test tone; `simulate(103.83)` in the browser console changes it.
 
 ## Code
 
-Plain HTML, CSS and ES modules, no build step or dependencies.
+Plain HTML, CSS and ES modules, no build step or dependencies. Only standard web APIs
+(Web Audio, `getUserMedia`), no browser- or device-specific workarounds.
 
 | File | Purpose |
 |---|---|
-| `index.html`, `style.css` | Layout. Phone: controls docked at the bottom. Desktop: controls on the left, display on the right. |
-| `app.js` | UI wiring: chord selection, microphone loop, tuner, controls. |
-| `chords.js` | Music theory: chord types, enharmonic spelling, MIDI/frequency helpers, accompaniment voicing. |
-| `pitch.js` | YIN pitch detector and note stabiliser (tuning constants in `DEFAULTS`). |
-| `audio.js` | Accompaniment with a replaceable sound engine (see `samples/README.md`). |
-| `metronome.js` | Clicks scheduled on the Web Audio clock; meters and accents in `METERS`. |
+| `index.html`, `style.css` | Page structure, layout and the light/dark colours. |
+| `src/app.js` | Wires everything together: settings, panels, audio start. |
+| `src/settings.js` | All settings with their defaults, saved in `localStorage`. |
+| `src/picker.js`, `src/display.js`, `src/ui.js` | Chord picker, the large display, small DOM helpers. |
+| `src/chords.js` | Music theory: chord types, enharmonic spelling, MIDI/frequency helpers, voicing. |
+| `src/pitch.js` | YIN pitch detector and note stabiliser (tuning constants in `DEFAULTS`). |
+| `src/tuner.js` | Steady notes from raw readings, with the calibration offset. |
+| `src/microphone.js` | Microphone input and device choice. |
+| `src/accompaniment.js` | The chord, with a replaceable sound engine (see `samples/README.md`). |
+| `src/metronome.js` | Clicks scheduled on the Web Audio clock; meters and accents in `METERS`. |
 | `server.py` | Minimal local file server. |
 | `tests.html`, `tests.js` | Browser test page. |
 
-**Adding a chord type:** add an entry to `CHORD_TYPES` in `chords.js` with its `quality`
-and `ext`, plus any new interval in `INTERVALS`.
+**Adding a chord type:** add an entry to `CHORD_TYPES` in `src/chords.js` with its
+`quality` and `ext`, plus any new interval in `INTERVALS`.

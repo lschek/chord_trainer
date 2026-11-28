@@ -2,83 +2,129 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#141618">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bass Chord Trainer</title>
+  <script>
+    // Apply the saved (or system) colour theme before the page is drawn, to avoid a flash.
+    // app.js keeps it up to date afterwards.
+    (() => {
+      let theme = null;
+      try { theme = JSON.parse(localStorage.getItem('bass-trainer.theme')); } catch {}
+      document.documentElement.dataset.theme =
+        theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app">
-    <section class="picker panel" aria-label="Chord selection">
-      <div class="roots" id="roots" role="radiogroup" aria-label="Root note"></div>
-      <div class="seg" id="qualities" role="radiogroup" aria-label="Chord quality"></div>
-      <div class="seg" id="extensions" role="group" aria-label="Extension (none = triad)"></div>
-    </section>
-
-    <div class="dock" id="dock">
-      <section class="metro-panel" id="metro-panel" aria-label="Metronome settings" hidden>
-        <div class="setting">
-          <span class="setting-label">Tempo</span>
-          <div class="stepper">
-            <button type="button" id="bpm-down" aria-label="Slower">−</button>
-            <input id="bpm" type="number" inputmode="numeric" min="30" max="300" step="1" value="100" aria-label="BPM">
-            <button type="button" id="bpm-up" aria-label="Faster">+</button>
-          </div>
-          <span class="unit">BPM</span>
-        </div>
-        <div class="setting">
-          <span class="setting-label">Meter</span>
-          <div class="seg small" id="meters" role="radiogroup" aria-label="Time signature"></div>
-        </div>
-        <div class="beats" id="beats" aria-hidden="true"></div>
-      </section>
-      <nav class="actions" aria-label="Audio">
-        <button id="mic-btn" class="toggle" aria-pressed="false"><span class="dot"></span>Microphone</button>
-        <button id="acc-btn" class="toggle" aria-pressed="false"><span class="dot"></span>Chord</button>
-        <button id="metro-btn" class="toggle" aria-pressed="false" aria-controls="metro-panel"><span class="dot"></span>Metronome</button>
-      </nav>
+  <header class="topbar">
+    <h1>Bass Chord Trainer</h1>
+    <div class="topbar-controls">
+      <label class="field" title="Tuning reference for the tuner and the chord">A4
+        <input id="a4" type="number" inputmode="decimal" min="400" max="480" step="0.5"> Hz
+      </label>
+      <button id="theme-btn" class="icon-btn" type="button">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"
+                fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </div>
+  </header>
 
-    <section class="settings panel" aria-label="Settings">
-      <label class="setting">
-        <span class="setting-label">Chord volume</span>
-        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.6">
-      </label>
-      <label class="setting">
-        <span class="setting-label">A4</span>
-        <input id="a4" type="number" inputmode="decimal" min="400" max="480" step="0.5" value="440">
-        <span class="unit">Hz</span>
-      </label>
-      <label id="mic-level" class="setting" hidden>
-        <span class="setting-label">Mic level</span>
-        <meter id="level" min="0" max="60" value="0"></meter>
-      </label>
-      <p id="status" class="status" role="status"></p>
+  <div class="layout">
+    <section class="card picker" aria-label="Chord selection">
+      <div class="roots" id="roots" role="radiogroup" aria-label="Root"></div>
+      <div class="seg" id="qualities" role="radiogroup" aria-label="Quality"></div>
+      <div class="seg" id="extensions" role="group" aria-label="Extension (none selected = triad)"></div>
     </section>
 
     <main class="display">
-      <section class="chord" aria-label="Selected chord">
-        <div id="chord-symbol" class="chord-symbol"></div>
-        <div id="tones" class="tones"></div>
-      </section>
+      <div class="readout">
+        <section class="chord" aria-label="Selected chord">
+          <div id="chord-symbol" class="chord-symbol"></div>
+          <div id="tones" class="tones"></div>
+        </section>
 
-      <section class="detected" aria-label="Detected note" aria-live="polite">
-        <div id="detected-note" class="detected-note">–</div>
-        <div id="membership" class="membership"></div>
-      </section>
+        <section class="detected" aria-label="Detected note" aria-live="polite">
+          <div id="detected-note" class="detected-note">–</div>
+          <div id="membership" class="membership"></div>
+        </section>
+      </div>
 
       <section class="tuner" aria-label="Intonation">
-        <div class="tuner-scale" id="tuner-scale">
+        <div class="tuner-scale">
           <div class="tuner-zone"></div>
           <div class="tuner-center"></div>
           <div class="tuner-needle" id="needle"></div>
         </div>
         <div class="tuner-labels"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
         <div id="cents" class="cents"></div>
+        <div id="freq" class="freq"></div>
       </section>
     </main>
+
+    <aside class="tools" aria-label="Microphone, chord sound and metronome">
+      <section class="card tool" aria-labelledby="mic-btn">
+        <button id="mic-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Microphone</button>
+        <label class="setting">
+          <span class="setting-label">Input</span>
+          <select id="mic-input"><option value="">System default</option></select>
+        </label>
+        <div class="setting">
+          <span class="setting-label">Level</span>
+          <meter id="mic-level" min="0" max="60" value="0" aria-label="Input level"></meter>
+        </div>
+        <div class="setting">
+          <span class="setting-label">Calibrate</span>
+          <select id="ref-note" class="narrow" aria-label="Reference note"></select>
+          <button id="calibrate-btn" class="small-btn grow" type="button" aria-pressed="false">Calibrate</button>
+        </div>
+        <div class="setting">
+          <span class="setting-label">Offset</span>
+          <output id="mic-offset" class="grow"></output>
+          <button id="offset-reset" class="small-btn" type="button">Reset</button>
+        </div>
+        <p id="mic-status" class="status" role="status"></p>
+      </section>
+
+      <section class="card tool" aria-labelledby="chord-btn">
+        <button id="chord-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Chord</button>
+        <label class="setting">
+          <span class="setting-label">Volume</span>
+          <input id="chord-volume" type="range" min="0" max="1" step="0.01">
+        </label>
+      </section>
+
+      <section class="card tool" aria-labelledby="metro-btn">
+        <button id="metro-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Metronome</button>
+        <div class="setting">
+          <span class="setting-label">Tempo</span>
+          <div class="stepper">
+            <button type="button" id="bpm-down" aria-label="Slower">−</button>
+            <input id="bpm" type="number" inputmode="numeric" min="30" max="300" step="1" aria-label="Beats per minute">
+            <button type="button" id="bpm-up" aria-label="Faster">+</button>
+          </div>
+          <span>BPM</span>
+        </div>
+        <div class="setting stacked">
+          <span class="setting-label">Meter</span>
+          <div class="seg small" id="meters" role="radiogroup" aria-label="Meter"></div>
+        </div>
+        <label class="setting">
+          <span class="setting-label">Volume</span>
+          <input id="click-volume" type="range" min="0" max="1" step="0.01">
+        </label>
+        <div class="beats" id="beats" aria-hidden="true"></div>
+      </section>
+    </aside>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="src/app.js"></script>
 </body>
 </html>

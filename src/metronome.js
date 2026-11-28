@@ -15,23 +15,34 @@ export const METERS = [
   { id: '7/8',  name: '7/8', accents: [2, 0, 1, 0, 1, 0, 0] },  // 2 + 2 + 3
 ];
 
-const CLICK = [
-  { frequency: 1000, gain: 0.16 },
-  { frequency: 1250, gain: 0.22 },
-  { frequency: 1600, gain: 0.3 },
+// Click sound per accent level, at full volume.
+const CLICKS = [
+  { frequency: 1000, peak: 0.33 },
+  { frequency: 1250, peak: 0.45 },
+  { frequency: 1600, peak: 0.6 },
 ];
 
 export class Metronome {
-  constructor(ctx, bpm, accents = [0]) {
+  constructor(ctx, { bpm = 100, accents = [0], volume = 0.7 } = {}) {
     this.ctx = ctx;
     this.bpm = bpm;
     this.accents = accents;
-    this.output = null;
-    this.queue = []; // [{ time, beat }] scheduled clicks, for the visual beat indicator
+    this.output = new GainNode(ctx);
+    this.output.connect(ctx.destination);
+    this.setVolume(volume);
+    this.run = null;   // gain node of the current run; disconnecting it silences queued clicks
+    this.timer = null;
+    this.queue = [];   // [{ time, beat }] scheduled clicks, for the visual beat indicator
   }
 
   get playing() {
-    return this.output !== null;
+    return this.timer !== null;
+  }
+
+  /** volume 0..1 (perceptual curve applied). */
+  setVolume(v) {
+    const gain = Math.min(1, Math.max(0, v)) ** 2;
+    this.output.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.05);
   }
 
   /** Change the meter; the next click starts a new bar. */
@@ -40,12 +51,11 @@ export class Metronome {
     this.beat = -1;
   }
 
-  async start() {
-    await this.ctx.resume();
+  start() {
     if (this.playing) return;
-    this.output = new GainNode(this.ctx);
-    this.output.connect(this.ctx.destination);
-    this.lastBeat = this.ctx.currentTime + 0.02 - 60 / this.bpm;
+    this.run = new GainNode(this.ctx);
+    this.run.connect(this.output);
+    this.lastBeat = this.ctx.currentTime + 0.05 - 60 / this.bpm;
     this.beat = -1;
     this.queue = [];
     this.schedule();
@@ -53,9 +63,11 @@ export class Metronome {
   }
 
   stop() {
+    if (!this.playing) return;
     clearInterval(this.timer);
-    this.output?.disconnect();
-    this.output = null;
+    this.timer = null;
+    this.run.disconnect();
+    this.run = null;
     this.queue = [];
   }
 
@@ -88,10 +100,10 @@ export class Metronome {
   }
 
   click(when, accent) {
-    const { frequency, gain: peak } = CLICK[accent];
+    const { frequency, peak } = CLICKS[accent];
     const osc = new OscillatorNode(this.ctx, { frequency });
     const gain = new GainNode(this.ctx, { gain: 0 });
-    osc.connect(gain).connect(this.output);
+    osc.connect(gain).connect(this.run);
     gain.gain.setValueAtTime(0, when);
     gain.gain.linearRampToValueAtTime(peak, when + 0.002);
     gain.gain.exponentialRampToValueAtTime(0.001, when + 0.035);

@@ -1,11 +1,15 @@
-// tests.js — browser-run checks for chord spelling and pitch detection.
+// tests.js — browser-run checks: chord spelling, pitch detection, tuner and
+// calibration, metronome scheduling and chord playback logic.
 // Open http://localhost:8000/tests.html while server.py is running.
 
 import {
   ROOTS, CHORD_TYPES, INTERVALS, buildChord, typeFor, parseNote, octaveFor, voicing,
-  analyzeFrequency, midiToFreq, findChordTone,
-} from './chords.js';
-import { detectPitch, NoteStabilizer } from './pitch.js';
+  analyzeFrequency, midiToFreq, findChordTone, centsFromPitchClass,
+} from './src/chords.js';
+import { detectPitch, NoteStabilizer } from './src/pitch.js';
+import { Tuner } from './src/tuner.js';
+import { Metronome } from './src/metronome.js';
+import { Accompaniment } from './src/accompaniment.js';
 
 const out = document.getElementById('out');
 let passed = 0, failed = 0;
@@ -179,6 +183,100 @@ section('Note stabilizer');
   check('Slightly sharp stays on same note (hysteresis)', s.update(midiToFreq(28.55), t += 30)?.midi === 28);
   check('Held during short dropout', s.update(null, t += 200)?.midi === 28);
   check('Cleared after hold time', s.update(null, t += 400) === null);
+}
+
+section('Tuner and calibration');
+check('Pitch class deviation: A4 vs A = 0 ¢', Math.abs(centsFromPitchClass(69, 9)) < 1e-9);
+check('Pitch class deviation: any octave (A2 +12 ¢)', Math.abs(centsFromPitchClass(45.12, 9) - 12) < 1e-6);
+check('Pitch class deviation: G♯ +45 ¢ is −55 ¢ from A', Math.abs(centsFromPitchClass(68.45, 9) + 55) < 1e-6);
+
+/** Feed `freq` to the tuner in 30 ms frames for `ms` milliseconds; returns the last note. */
+function feed(tuner, freq, ms, start = 0) {
+  let note = null;
+  for (let t = start; t < start + ms; t += 30) note = tuner.update(freq, t);
+  return note;
+}
+{
+  const sharpA = midiToFreq(57.07); // A3, 7 cents sharp
+  const tuner = new Tuner();
+  const before = feed(tuner, sharpA, 300);
+  tuner.setOffset(7);
+  const after = feed(tuner, sharpA, 300, 1000);
+  check('Offset is removed from readings (+7 ¢ reads 0 ¢ with a +7 ¢ offset)',
+    Math.abs(before.cents - 7) < 0.1 && Math.abs(after.cents) < 0.1,
+    `${before.cents.toFixed(2)} → ${after.cents.toFixed(2)} ¢`);
+  check('Corrected note reports the corrected frequency', Math.abs(after.freq - midiToFreq(57)) < 0.01);
+}
+{
+  const tuner = new Tuner({ offset: 20 }); // an old offset must not affect a new measurement
+  const result = tuner.calibrate(9);
+  feed(tuner, midiToFreq(45.07), 3000); // A2, 7 cents sharp
+  const offset = await result;
+  check('Calibration measures the device offset (+7 ¢)', Math.abs(offset - 7) < 0.2, `${offset.toFixed(2)} ¢`);
+}
+{
+  const tuner = new Tuner();
+  const result = tuner.calibrate(9).then(() => 'resolved', (e) => e.reason);
+  feed(tuner, midiToFreq(56), 11000); // G♯ instead of A
+  check('Calibration ignores a wrong note and times out', await result === 'timeout');
+}
+{
+  const tuner = new Tuner();
+  const result = tuner.calibrate(9).then(() => 'resolved', (e) => e.reason);
+  feed(tuner, midiToFreq(57), 200);
+  tuner.cancelCalibration();
+  check('Calibration can be cancelled', await result === 'cancelled' && !tuner.calibrating);
+}
+
+section('Metronome');
+{
+  // Real (offline) audio context, but with a clock the test controls.
+  const ctx = new OfflineAudioContext(1, 128, 44100);
+  let now = 0;
+  Object.defineProperty(ctx, 'currentTime', { get: () => now });
+  const m = new Metronome(ctx, { bpm: 120, accents: [2, 0, 0] });
+  const clicks = [];
+  m.click = (time, accent) => clicks.push(accent);
+
+  m.start();
+  for (now = 0; now < 3; now += 0.025) m.schedule();
+  m.stop();
+  check('3/4 at 120 BPM: downbeat every 3 clicks', clicks.join('') === '2002002', clicks.join(' '));
+
+  clicks.length = 0;
+  now = 0;
+  m.start();
+  for (now = 0; now <= 3; now += 1) m.schedule(); // timer delayed to once per second
+  m.stop();
+  check('Delayed timer: missed clicks are skipped, downbeat stays in place',
+    clicks.join('') === '2002', clicks.join(' '));
+  check('Stopped metronome reports no beat', !m.playing && m.currentBeat() === -1);
+}
+
+section('Chord playback');
+{
+  const ctx = new OfflineAudioContext(1, 128, 44100);
+  const log = [];
+  const engine = {
+    createVoice() {
+      log.push('create', 'in');
+      return { fadeIn() {}, fadeOut() { log.push('out'); } };
+    },
+  };
+  const acc = new Accompaniment(ctx, { engine });
+  acc.start();
+  check('Start without a chord does nothing', !acc.playing && log.length === 0);
+  acc.setChord([110, 220]);
+  acc.start();
+  acc.start();
+  check('Starting twice plays one voice', acc.playing && log.join(' ') === 'create in');
+  acc.setChord([110, 220]);
+  acc.setChord([110, 247]);
+  check('Chord change while playing crossfades (same chord does not)',
+    log.join(' ') === 'create in out create in');
+  acc.stop();
+  acc.stop();
+  check('Stopping twice fades out once', !acc.playing && log.join(' ') === 'create in out create in out');
 }
 
 const summary = document.getElementById('summary');
