@@ -19,7 +19,7 @@ export function showChord(newChord) {
   $('chord-symbol').textContent = pretty(chord.root) + chord.type.suffix;
   $('tones').replaceChildren(...chord.tones.map((t) => {
     const el = document.createElement('div');
-    el.className = t.semis === 0 ? 'tone root' : 'tone';
+    el.className = 'tone';
     el.dataset.pc = t.pc;
     el.innerHTML = `<span class="note">${pretty(t.name)}</span><span class="interval">${t.label}</span>`;
     return el;
