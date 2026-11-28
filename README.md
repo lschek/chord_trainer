@@ -1,5 +1,10 @@
 # Chord Trainer
 
+The original website opens at the site root. The installable layout is available
+under `/app/` and shares the same chord, tuner, and audio code. Open the HTTPS
+`/app/` address and follow your browser’s install or home screen option.
+The website footer has steps for Safari on iPhone and iPad and Chrome on Android.
+
 **Open the app: <https://lschek.github.io/chord_trainer/>**
 
 A browser app for practising jazz chord tones and intonation on the double bass.

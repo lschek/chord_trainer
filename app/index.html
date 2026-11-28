@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14171b">
+  <title>Chord Trainer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/touch.png">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="pwa.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="nav-button" id="open-chords" type="button" aria-haspopup="dialog" aria-controls="chord-menu">☰ <span>Chords</span></button>
+    <h1>Chord Trainer</h1>
+    <button class="nav-button" id="open-settings" type="button" aria-haspopup="dialog" aria-controls="practice-settings">Settings</button>
+  </header>
+
+  <div class="layout">
+    <dialog class="drawer" id="chord-menu" aria-labelledby="chord-menu-title">
+      <header class="dialog-bar">
+        <h2 id="chord-menu-title">Choose a chord</h2>
+        <button class="nav-button" type="button" data-close>Done</button>
+      </header>
+    <section class="card picker" aria-label="Chord selection">
+      <h3>Root</h3>
+      <div class="roots" id="roots" role="radiogroup" aria-label="Root"></div>
+      <h3>Quality</h3>
+      <div class="seg" id="qualities" role="radiogroup" aria-label="Quality"></div>
+      <h3>Extension</h3>
+      <div class="seg" id="extensions" role="group" aria-label="Extension (none selected = triad)"></div>
+    </section>
+    </dialog>
+
+    <dialog class="settings-dialog" id="practice-settings" aria-labelledby="settings-title">
+      <header class="dialog-bar">
+        <h2 id="settings-title">Settings</h2>
+        <button class="nav-button" type="button" data-close>Done</button>
+      </header>
+    <div class="tools">
+      <section class="card tool" aria-label="Reference tuning">
+        <label class="field">Reference A4
+          <input id="a4" type="number" inputmode="decimal" min="400" max="480" step="0.5"> Hz
+        </label>
+      </section>
+      <section class="card tool" aria-labelledby="sound-btn">
+        <button id="sound-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Play sound</button>
+        <label class="setting">
+          <span class="setting-label">Volume</span>
+          <input id="chord-volume" type="range" min="0" max="1" step="0.01">
+        </label>
+      </section>
+
+      <section class="card tool" aria-labelledby="mic-btn">
+        <button id="mic-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Microphone</button>
+        <div class="setting">
+          <span class="setting-label">Level</span>
+          <meter id="mic-level" min="0" max="60" value="0" aria-label="Input level"></meter>
+        </div>
+        <label class="setting">
+          <span class="setting-label">Boost</span>
+          <input id="mic-boost" type="range" min="0" max="24" step="1">
+          <output id="mic-boost-value" class="boost-value"></output>
+        </label>
+        <div class="setting">
+          <span class="setting-label">Calibrate</span>
+          <select id="ref-note" class="narrow" aria-label="Reference note"></select>
+          <button id="calibrate-btn" class="small-btn grow" type="button" aria-pressed="false">Calibrate</button>
+        </div>
+        <div class="setting">
+          <span class="setting-label">Offset</span>
+          <output id="mic-offset" class="grow"></output>
+          <button id="offset-reset" class="small-btn" type="button">Reset</button>
+        </div>
+        <p id="mic-status" class="status" role="status"></p>
+      </section>
+
+      <section class="card tool" aria-labelledby="metro-btn">
+        <button id="metro-btn" class="toggle" type="button" aria-pressed="false">
+          <span class="dot"></span>Metronome<span class="beats" id="beats" aria-hidden="true"></span>
+        </button>
+        <div class="setting">
+          <span class="setting-label">Tempo</span>
+          <div class="stepper">
+            <button type="button" id="bpm-down" aria-label="Slower">−</button>
+            <input id="bpm" type="number" inputmode="numeric" min="30" max="300" step="1" aria-label="Beats per minute">
+            <button type="button" id="bpm-up" aria-label="Faster">+</button>
+          </div>
+          <span>BPM</span>
+        </div>
+        <div class="setting">
+          <span class="setting-label">Meter</span>
+          <div class="seg small grow" id="meters" role="radiogroup" aria-label="Meter"></div>
+        </div>
+        <label class="setting">
+          <span class="setting-label">Volume</span>
+          <input id="click-volume" type="range" min="0" max="1" step="0.01">
+        </label>
+      </section>
+    </div>
+    </dialog>
+
+    <main class="display">
+      <section class="chord tap-panel" aria-label="Selected chord">
+        <div id="chord-symbol" class="chord-symbol"></div>
+        <h2 class="allowed-label">Chord tones</h2>
+        <div id="tones" class="tones" aria-label="Chord tones"></div>
+        <p class="tap-hint" id="sound-hint">Tap to play chord</p>
+        <button class="panel-toggle" id="tap-sound" type="button" aria-label="Chord sound" aria-describedby="sound-hint" aria-pressed="false"></button>
+      </section>
+
+      <div class="tuner-panel tap-panel">
+      <section class="detected" aria-label="Detected note" aria-live="polite">
+        <div id="detected-note" class="detected-note idle">–</div>
+        <div id="membership" class="membership">Tap to start microphone</div>
+      </section>
+
+      <section class="tuner" aria-label="Intonation">
+        <div class="tuner-scale">
+          <div class="tuner-zone"></div>
+          <div class="tuner-center"></div>
+          <div class="tuner-needle" id="needle"></div>
+        </div>
+        <div class="tuner-labels"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
+        <div id="cents" class="cents"></div>
+        <div id="freq" class="freq"></div>
+      </section>
+      <button class="panel-toggle" id="tap-mic" type="button" aria-label="Microphone" aria-pressed="false"></button>
+      </div>
+      <p class="status app-mic-error" id="app-mic-error" role="status"></p>
+    </main>
+  </div>
+
+  <script type="module" src="../src/app.js"></script>
+  <script type="module" src="pwa.js"></script>
+</body>
+</html>
