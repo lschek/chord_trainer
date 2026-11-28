@@ -22,6 +22,14 @@
     </section>
 
     <div class="tools">
+      <section class="card tool" aria-labelledby="sound-btn">
+        <button id="sound-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Play sound</button>
+        <label class="setting">
+          <span class="setting-label">Volume</span>
+          <input id="chord-volume" type="range" min="0" max="1" step="0.01">
+        </label>
+      </section>
+
       <section class="card tool" aria-labelledby="mic-btn">
         <button id="mic-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Microphone</button>
         <div class="setting">
@@ -39,14 +47,6 @@
           <button id="offset-reset" class="small-btn" type="button">Reset</button>
         </div>
         <p id="mic-status" class="status" role="status"></p>
-      </section>
-
-      <section class="card tool" aria-labelledby="sound-btn">
-        <button id="sound-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Play sound</button>
-        <label class="setting">
-          <span class="setting-label">Volume</span>
-          <input id="chord-volume" type="range" min="0" max="1" step="0.01">
-        </label>
       </section>
 
       <section class="card tool" aria-labelledby="metro-btn">
