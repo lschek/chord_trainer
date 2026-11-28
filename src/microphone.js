@@ -10,10 +10,16 @@ import { PitchDetector } from './pitch.js';
 const CONSTRAINTS = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
 export class Microphone {
-  /** `simulateHz` replaces the microphone by an inaudible test tone (for testing the UI). */
-  constructor(ctx, { simulateHz = 0 } = {}) {
+  /**
+   * `boostDb` amplifies the input before detection (for quiet microphones).
+   * `simulateHz` replaces the microphone by an inaudible test tone (for testing the UI).
+   */
+  constructor(ctx, { boostDb = 0, simulateHz = 0 } = {}) {
     this.ctx = ctx;
     this.simulateHz = simulateHz;
+    this.boost = new GainNode(ctx);
+    this.setBoost(boostDb);
+    this.source = null;
     this.stream = null;
     this.oscillator = null;
     this.detector = null;
@@ -52,14 +58,22 @@ export class Microphone {
         this.onEnded?.();
       });
     }
-    this.detector = new PitchDetector(this.ctx, source);
+    this.source = source;
+    source.connect(this.boost);
+    this.detector = new PitchDetector(this.ctx, this.boost);
+  }
+
+  /** Amplify the input by `db` decibels (0 = unchanged). */
+  setBoost(db) {
+    this.boost.gain.setTargetAtTime(10 ** (db / 20), this.ctx.currentTime, 0.02);
   }
 
   stop() {
     this.detector?.disconnect();
+    this.source?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.oscillator?.stop();
-    this.detector = this.stream = this.oscillator = null;
+    this.detector = this.source = this.stream = this.oscillator = null;
   }
 
   /** Current reading: { freq: Hz or null, level: RMS 0..1 }. */

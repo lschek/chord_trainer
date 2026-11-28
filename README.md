@@ -19,7 +19,7 @@ headphones** when they play, so the microphone hears only your bass.
 |---|---|
 | Root, quality | The chord: 12 roots and Major / Minor / Dim / Aug. |
 | 6 / 7 / maj7 (Dim: ø7 / °7) | Optional extension on top of the triad; click again to remove it. It stays selected when you switch quality (C7 → Cm7 → Cø7). |
-| **Microphone** | Pitch detection, chord-tone highlighting and tuner, using the system's default microphone. **Level** shows what it hears, **Calibrate** corrects this device's pitch reading (see below). |
+| **Microphone** | Pitch detection, chord-tone highlighting and tuner, using the system's default microphone. **Level** shows what it hears, **Boost** amplifies a quiet microphone (0 to +24 dB, saved per device), **Calibrate** corrects this device's pitch reading (see below). |
 | **Play sound** | Sustained chord as a harmonic reference, with its own volume. |
 | **Metronome** | Tempo 30–300 BPM (hold − / + to change faster), meter (2/4 … 7/8 or off) and volume. Beat 1 is accented; the dots show the current beat. In x/8 meters the BPM counts eighth notes. |
 | A4 (top right) | Tuning reference for the tuner and the sound (default 440 Hz). |

@@ -36,6 +36,11 @@
           <span class="setting-label">Level</span>
           <meter id="mic-level" min="0" max="60" value="0" aria-label="Input level"></meter>
         </div>
+        <label class="setting">
+          <span class="setting-label">Boost</span>
+          <input id="mic-boost" type="range" min="0" max="24" step="1">
+          <output id="mic-boost-value" class="boost-value"></output>
+        </label>
         <div class="setting">
           <span class="setting-label">Calibrate</span>
           <select id="ref-note" class="narrow" aria-label="Reference note"></select>

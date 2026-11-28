@@ -190,6 +190,7 @@ input[type="range"] { accent-color: var(--fg); }
 .setting > meter, .setting > input[type="range"], .setting > .grow { flex: 1 1 0; min-width: 0; }
 .setting > select.narrow { flex: 0 0 4.5rem; }
 .setting output { color: var(--fg); font-variant-numeric: tabular-nums; }
+.boost-value { flex: 0 0 3.5rem; text-align: right; }
 
 .stepper { display: flex; align-items: center; gap: 4px; }
 .stepper button {

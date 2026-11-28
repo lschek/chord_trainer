@@ -34,7 +34,7 @@ function startAudio() {
     metronome = new Metronome(ctx, {
       bpm: settings.bpm, accents: meterAccents(), volume: settings.clickVolume,
     });
-    mic = new Microphone(ctx, { simulateHz });
+    mic = new Microphone(ctx, { boostDb: settings.micBoost, simulateHz });
     mic.onEnded = () => {
       stopMic();
       setMicStatus('The microphone was disconnected.');
@@ -125,6 +125,17 @@ micButton.addEventListener('click', () => {
   }
   stopMic();
   setMicStatus('');
+});
+
+// Boost for quiet microphones (e.g. some iPads), applied before detection and the meter.
+function showBoost() {
+  $('mic-boost').value = settings.micBoost;
+  $('mic-boost-value').textContent = `+${settings.micBoost} dB`;
+}
+$('mic-boost').addEventListener('input', (e) => {
+  update('micBoost', e.target.valueAsNumber);
+  mic?.setBoost(settings.micBoost);
+  showBoost();
 });
 
 // ---------- calibration ----------
@@ -284,6 +295,7 @@ $('a4').addEventListener('change', (e) => {
 
 selectChord(settings.root, settings.type);
 showMicState();
+showBoost();
 showOffset();
 showBeats();
 if (simulateHz) window.simulate = (hz) => mic?.simulate(hz);
