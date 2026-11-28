@@ -1,4 +1,4 @@
-# Bass Chord Trainer
+# Chord Trainer
 
 **Open the app: <https://lschek.github.io/chord_trainer/>**
 
@@ -10,8 +10,8 @@ Pick a chord, play, and the app shows:
 - **how in tune it is** (−50 … +50 cents; ±5 cents counts as in tune).
 
 A chord tone can be out of tune and a wrong note can be perfectly in tune, so the two are
-shown separately. A sustained chord and a metronome can play along. Use **headphones**
-when they play, so the microphone hears only your bass.
+shown separately. A sustained chord and a metronome can play along. Use **wired
+headphones** when they play, so the microphone hears only your bass.
 
 ## Using it
 
@@ -19,11 +19,10 @@ when they play, so the microphone hears only your bass.
 |---|---|
 | Root, quality | The chord: 12 roots and Major / Minor / Dim / Aug. |
 | 6 / 7 / maj7 (Dim: ø7 / °7) | Optional extension on top of the triad; click again to remove it. It stays selected when you switch quality (C7 → Cm7 → Cø7). |
-| **Microphone** | Pitch detection, chord-tone highlighting and tuner. **Input** chooses the microphone (names appear after the first start), **Level** shows what it hears, **Calibrate** corrects this device's pitch reading (see below). |
-| **Chord** | Sustained chord as a harmonic reference, with its own volume. |
+| **Microphone** | Pitch detection, chord-tone highlighting and tuner, using the system's default microphone. **Level** shows what it hears, **Calibrate** corrects this device's pitch reading (see below). |
+| **Play sound** | Sustained chord as a harmonic reference, with its own volume. |
 | **Metronome** | Tempo 30–300 BPM (hold − / + to change faster), meter (2/4 … 7/8 or off) and volume. Beat 1 is accented; the dots show the current beat. In x/8 meters the BPM counts eighth notes. |
-| A4 (top right) | Tuning reference for the tuner and the chord (default 440 Hz). |
-| ☀ / ☾ (top right) | Light or dark colours (follows the system until you choose). |
+| A4 (top right) | Tuning reference for the tuner and the sound (default 440 Hz). |
 
 All settings are remembered in the browser.
 
@@ -38,21 +37,21 @@ reference: choose the reference note (A by default), click **Calibrate** and pla
 note steadily (any octave) from a tuning fork, a tone generator or an instrument tuned to
 the A4 setting. The app measures how far off this device reads, shows it as **Offset**
 and corrects all later readings by that amount. **Reset** removes the correction. The
-offset is stored per device and only affects the tuner, not the chord.
+offset is stored per device and only affects the tuner, not the sound.
 
 ### Microphone tips
 
 - Check the **Level** meter after starting the microphone. Laptop and phone microphones
   pick up the low E (41 Hz) mostly through its overtones; detection still works, but a
   clip-on microphone near the bridge is steadier.
-- **iPhone / iPad (Safari):** with Bluetooth headphones such as AirPods, Safari uses their
-  microphone, which is made for speech and hardly picks up the bass. Choosing the device's
-  own microphone under **Input** makes iOS play the sound through the device speaker
-  instead. Wired headphones avoid both problems.
+- The app uses the system's default microphone; on a computer, choose it in the browser's
+  site settings. **iPhone / iPad:** with Bluetooth headphones such as AirPods, the default
+  is their microphone, which is made for speech and hardly picks up the bass. Use wired
+  headphones instead.
 - **iPhone / iPad (Safari):** starting the microphone switches iOS to a recording mode,
   which briefly interrupts and slightly changes the sound that is playing. Start the
-  microphone before the chord to avoid the interruption. The ring/silent switch mutes the
-  chord and metronome.
+  microphone before the sound to avoid the interruption. The ring/silent switch mutes the
+  sound and metronome.
 
 ## Running locally
 
@@ -79,15 +78,15 @@ Plain HTML, CSS and ES modules, no build step or dependencies. Only standard web
 
 | File | Purpose |
 |---|---|
-| `index.html`, `style.css` | Page structure, layout and the light/dark colours. |
+| `index.html`, `style.css` | Page structure, layout and colours. |
 | `src/app.js` | Wires everything together: settings, panels, audio start. |
 | `src/settings.js` | All settings with their defaults, saved in `localStorage`. |
 | `src/picker.js`, `src/display.js`, `src/ui.js` | Chord picker, the large display, small DOM helpers. |
 | `src/chords.js` | Music theory: chord types, enharmonic spelling, MIDI/frequency helpers, voicing. |
 | `src/pitch.js` | YIN pitch detector and note stabiliser (tuning constants in `DEFAULTS`). |
 | `src/tuner.js` | Steady notes from raw readings, with the calibration offset. |
-| `src/microphone.js` | Microphone input and device choice. |
-| `src/accompaniment.js` | The chord, with a replaceable sound engine (see `samples/README.md`). |
+| `src/microphone.js` | Microphone input (system default). |
+| `src/accompaniment.js` | The sustained chord ("Play sound"), with a replaceable sound engine (see `samples/README.md`). |
 | `src/metronome.js` | Clicks scheduled on the Web Audio clock; meters and accents in `METERS`. |
 | `server.py` | Minimal local file server. |
 | `tests.html`, `tests.js` | Browser test page. |

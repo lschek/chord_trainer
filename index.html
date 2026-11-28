@@ -3,38 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bass Chord Trainer</title>
-  <script>
-    // Apply the saved (or system) colour theme before the page is drawn, to avoid a flash.
-    // app.js keeps it up to date afterwards.
-    (() => {
-      let theme = null;
-      try { theme = JSON.parse(localStorage.getItem('bass-trainer.theme')); } catch {}
-      document.documentElement.dataset.theme =
-        theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    })();
-  </script>
+  <title>Chord Trainer</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
-    <h1>Bass Chord Trainer</h1>
-    <div class="topbar-controls">
-      <label class="field" title="Tuning reference for the tuner and the chord">A4
-        <input id="a4" type="number" inputmode="decimal" min="400" max="480" step="0.5"> Hz
-      </label>
-      <button id="theme-btn" class="icon-btn" type="button">
-        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-        </svg>
-      </button>
-    </div>
+    <h1>Chord Trainer</h1>
+    <label class="field" title="Tuning reference for the tuner and the sound">A4
+      <input id="a4" type="number" inputmode="decimal" min="400" max="480" step="0.5"> Hz
+    </label>
   </header>
 
   <div class="layout">
@@ -44,38 +21,9 @@
       <div class="seg" id="extensions" role="group" aria-label="Extension (none selected = triad)"></div>
     </section>
 
-    <main class="display">
-      <div class="readout">
-        <section class="chord" aria-label="Selected chord">
-          <div id="chord-symbol" class="chord-symbol"></div>
-          <div id="tones" class="tones"></div>
-        </section>
-
-        <section class="detected" aria-label="Detected note" aria-live="polite">
-          <div id="detected-note" class="detected-note">–</div>
-          <div id="membership" class="membership"></div>
-        </section>
-      </div>
-
-      <section class="tuner" aria-label="Intonation">
-        <div class="tuner-scale">
-          <div class="tuner-zone"></div>
-          <div class="tuner-center"></div>
-          <div class="tuner-needle" id="needle"></div>
-        </div>
-        <div class="tuner-labels"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
-        <div id="cents" class="cents"></div>
-        <div id="freq" class="freq"></div>
-      </section>
-    </main>
-
-    <aside class="tools" aria-label="Microphone, chord sound and metronome">
+    <div class="tools">
       <section class="card tool" aria-labelledby="mic-btn">
         <button id="mic-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Microphone</button>
-        <label class="setting">
-          <span class="setting-label">Input</span>
-          <select id="mic-input"><option value="">System default</option></select>
-        </label>
         <div class="setting">
           <span class="setting-label">Level</span>
           <meter id="mic-level" min="0" max="60" value="0" aria-label="Input level"></meter>
@@ -93,8 +41,8 @@
         <p id="mic-status" class="status" role="status"></p>
       </section>
 
-      <section class="card tool" aria-labelledby="chord-btn">
-        <button id="chord-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Chord</button>
+      <section class="card tool" aria-labelledby="sound-btn">
+        <button id="sound-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Play sound</button>
         <label class="setting">
           <span class="setting-label">Volume</span>
           <input id="chord-volume" type="range" min="0" max="1" step="0.01">
@@ -102,7 +50,9 @@
       </section>
 
       <section class="card tool" aria-labelledby="metro-btn">
-        <button id="metro-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Metronome</button>
+        <button id="metro-btn" class="toggle" type="button" aria-pressed="false">
+          <span class="dot"></span>Metronome<span class="beats" id="beats" aria-hidden="true"></span>
+        </button>
         <div class="setting">
           <span class="setting-label">Tempo</span>
           <div class="stepper">
@@ -112,17 +62,39 @@
           </div>
           <span>BPM</span>
         </div>
-        <div class="setting stacked">
+        <div class="setting">
           <span class="setting-label">Meter</span>
-          <div class="seg small" id="meters" role="radiogroup" aria-label="Meter"></div>
+          <div class="seg small grow" id="meters" role="radiogroup" aria-label="Meter"></div>
         </div>
         <label class="setting">
           <span class="setting-label">Volume</span>
           <input id="click-volume" type="range" min="0" max="1" step="0.01">
         </label>
-        <div class="beats" id="beats" aria-hidden="true"></div>
       </section>
-    </aside>
+    </div>
+
+    <main class="display">
+      <section class="chord" aria-label="Selected chord">
+        <div id="chord-symbol" class="chord-symbol"></div>
+        <div id="tones" class="tones"></div>
+      </section>
+
+      <section class="detected" aria-label="Detected note" aria-live="polite">
+        <div id="detected-note" class="detected-note">–</div>
+        <div id="membership" class="membership"></div>
+      </section>
+
+      <section class="tuner" aria-label="Intonation">
+        <div class="tuner-scale">
+          <div class="tuner-zone"></div>
+          <div class="tuner-center"></div>
+          <div class="tuner-needle" id="needle"></div>
+        </div>
+        <div class="tuner-labels"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
+        <div id="cents" class="cents"></div>
+        <div id="freq" class="freq"></div>
+      </section>
+    </main>
   </div>
 
   <script type="module" src="src/app.js"></script>

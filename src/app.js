@@ -6,7 +6,7 @@ import { settings, update } from './settings.js';
 import { $, choiceGroup, holdRepeat, setPressed } from './ui.js';
 import { createChordPicker } from './picker.js';
 import { showChord, showNote } from './display.js';
-import { Microphone, listMicrophones } from './microphone.js';
+import { Microphone } from './microphone.js';
 import { Tuner } from './tuner.js';
 import { Accompaniment } from './accompaniment.js';
 import { Metronome, METERS } from './metronome.js';
@@ -85,31 +85,15 @@ async function openAndListen() {
   micButton.disabled = true;
   setMicStatus('');
   try {
-    const fellBack = await openMic();
+    await mic.start();
     tuner.reset();
     analysisTimer = setInterval(analyse, ANALYSIS_INTERVAL_MS);
-    setMicStatus(fellBack
-      ? `The chosen microphone was not found. Listening on: ${mic.label}`
-      : `Listening on: ${mic.label}`);
+    setMicStatus(`Listening on: ${mic.label}`);
   } catch (err) {
     setMicStatus(`Microphone unavailable: ${err.message}`);
   } finally {
     micButton.disabled = false;
     showMicState();
-  }
-  await refreshInputs(); // device names are only known once access was granted
-}
-
-/** Open the chosen input, or the default one if it is gone. Returns true for the latter. */
-async function openMic() {
-  try {
-    await mic.start(settings.micDevice);
-    return false;
-  } catch (err) {
-    if (!settings.micDevice || !['OverconstrainedError', 'NotFoundError'].includes(err.name)) throw err;
-    update('micDevice', '');
-    await mic.start('');
-    return true;
   }
 }
 
@@ -142,26 +126,6 @@ micButton.addEventListener('click', () => {
   stopMic();
   setMicStatus('');
 });
-
-// Input choice. Browsers only reveal device names after microphone access was granted.
-async function refreshInputs() {
-  const inputs = await listMicrophones();
-  const select = $('mic-input');
-  select.replaceChildren(
-    new Option('System default', ''),
-    ...inputs.map((d) => new Option(d.label, d.deviceId)),
-  );
-  select.value = inputs.some((d) => d.deviceId === settings.micDevice) ? settings.micDevice : '';
-}
-
-$('mic-input').addEventListener('change', (e) => {
-  update('micDevice', e.target.value);
-  if (micRunning()) {
-    stopMic();
-    startMic();
-  }
-});
-navigator.mediaDevices?.addEventListener('devicechange', refreshInputs);
 
 // ---------- calibration ----------
 
@@ -228,9 +192,9 @@ $('offset-reset').addEventListener('click', () => {
   setMicStatus('Calibration reset.');
 });
 
-// ---------- chord sound ----------
+// ---------- play sound (chord) ----------
 
-$('chord-btn').addEventListener('click', (e) => {
+$('sound-btn').addEventListener('click', (e) => {
   startAudio();
   if (accompaniment.playing) accompaniment.stop();
   else accompaniment.start();
@@ -316,32 +280,10 @@ $('a4').addEventListener('change', (e) => {
   e.target.value = settings.a4;
 });
 
-// ---------- colour theme ----------
-
-// index.html applies the theme before the page is drawn; this keeps it in sync with
-// the toggle button and with the system setting.
-const systemDark = matchMedia('(prefers-color-scheme: dark)');
-const currentTheme = () => settings.theme || (systemDark.matches ? 'dark' : 'light');
-
-function applyTheme() {
-  document.documentElement.dataset.theme = currentTheme();
-  const label = currentTheme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
-  $('theme-btn').setAttribute('aria-label', label);
-  $('theme-btn').title = label;
-}
-
-$('theme-btn').addEventListener('click', () => {
-  update('theme', currentTheme() === 'dark' ? 'light' : 'dark');
-  applyTheme();
-});
-systemDark.addEventListener('change', applyTheme);
-
 // ---------- start ----------
 
 selectChord(settings.root, settings.type);
 showMicState();
 showOffset();
 showBeats();
-applyTheme();
-refreshInputs();
 if (simulateHz) window.simulate = (hz) => mic?.simulate(hz);

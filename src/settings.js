@@ -19,10 +19,8 @@ const SCHEMA = {
   bpm:         { default: 100,   valid: (v) => Number.isInteger(v) && v >= 30 && v <= 300 },
   meter:       { default: '4/4', valid: (v) => METERS.some((m) => m.id === v) },
   clickVolume: { default: 0.7,   valid: between(0, 1) },
-  micDevice:   { default: '',    valid: (v) => typeof v === 'string' }, // '' = system default
   micOffset:   { default: 0,     valid: between(-MAX_OFFSET_CENTS, MAX_OFFSET_CENTS) },
   refNote:     { default: 'A',   valid: (v) => ROOTS.includes(v) },     // for calibration
-  theme:       { default: '',    valid: (v) => ['', 'light', 'dark'].includes(v) }, // '' = system
 };
 
 function read(key) {

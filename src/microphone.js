@@ -1,6 +1,7 @@
 // microphone.js — microphone input and raw pitch readings.
 //
-// Standard getUserMedia only. The browser's voice processing (echo cancellation,
+// Standard getUserMedia with the system's default input (the browser or OS decides
+// which microphone that is). The browser's voice processing (echo cancellation,
 // noise suppression, automatic gain) is switched off: it is designed for speech and
 // removes or distorts sustained instrument tones.
 
@@ -29,8 +30,8 @@ export class Microphone {
     return this.stream?.getAudioTracks()[0]?.label ?? '';
   }
 
-  /** Start listening; `deviceId` selects an input, '' uses the system default. */
-  async start(deviceId = '') {
+  /** Start listening. */
+  async start() {
     if (this.running) return;
     let source;
     if (this.simulateHz) {
@@ -42,8 +43,7 @@ export class Microphone {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('open the app on HTTPS (or localhost) in a browser with microphone support.');
       }
-      const audio = deviceId ? { ...CONSTRAINTS, deviceId: { exact: deviceId } } : CONSTRAINTS;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: CONSTRAINTS });
       this.stream = stream;
       source = this.ctx.createMediaStreamSource(stream);
       stream.getAudioTracks()[0].addEventListener('ended', () => {
@@ -72,18 +72,4 @@ export class Microphone {
   simulate(hz) {
     this.oscillator?.frequency.setValueAtTime(hz, this.ctx.currentTime);
   }
-}
-
-/**
- * Available microphones as [{ deviceId, label }]. Browsers only reveal the names after
- * microphone access was granted, so this is empty until the microphone was started once.
- */
-export async function listMicrophones() {
-  if (!navigator.mediaDevices?.enumerateDevices) return [];
-  const devices = await navigator.mediaDevices.enumerateDevices();
-  return devices
-    .filter((d) => d.kind === 'audioinput' && d.deviceId && d.label)
-    // Chrome adds aliases for the system default; the list has its own default entry.
-    .filter((d) => d.deviceId !== 'default' && d.deviceId !== 'communications')
-    .map(({ deviceId, label }) => ({ deviceId, label }));
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve the Bass Chord Trainer on http://localhost:8000 (standard library only).
+"""Serve the Chord Trainer on http://localhost:8000 (standard library only).
 
 Usage:  python3 server.py [port]
 
@@ -48,7 +48,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 if __name__ == "__main__":
     url = f"http://localhost:{PORT}/"
     with Server(("127.0.0.1", PORT), Handler) as httpd:
-        print(f"Bass Chord Trainer running at {url}  (tests: {url}tests.html)")
+        print(f"Chord Trainer running at {url}  (tests: {url}tests.html)")
         print("Press Ctrl+C to stop.")
         if "--no-browser" not in sys.argv:
             webbrowser.open(url)
