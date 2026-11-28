@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bass Chord Trainer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="controls">
+    <div class="selectors">
+      <div class="choice-row" id="roots" role="radiogroup" aria-label="Root note"></div>
+      <div class="choice-row" id="types" role="radiogroup" aria-label="Chord type"></div>
+    </div>
+    <div class="actions">
+      <button id="mic-btn" class="toggle" aria-pressed="false">Start microphone</button>
+      <button id="acc-btn" class="toggle" aria-pressed="false">Play chord</button>
+      <button id="metro-btn" class="toggle" aria-pressed="false">Start metronome</button>
+      <label class="field">BPM
+        <input id="bpm" type="number" min="30" max="300" step="1" value="100">
+      </label>
+      <label class="field">Volume
+        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.6">
+      </label>
+      <label class="field">A4
+        <input id="a4" type="number" min="400" max="480" step="0.5" value="440"> Hz
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <section class="chord" aria-label="Selected chord">
+      <div id="chord-symbol" class="chord-symbol"></div>
+      <div id="tones" class="tones"></div>
+    </section>
+
+    <section class="detected" aria-label="Detected note" aria-live="polite">
+      <div id="detected-note" class="detected-note">–</div>
+      <div id="membership" class="membership"></div>
+    </section>
+  </main>
+
+  <section class="tuner" aria-label="Intonation">
+    <div class="tuner-scale" id="tuner-scale">
+      <div class="tuner-zone"></div>
+      <div class="tuner-center"></div>
+      <div class="tuner-needle" id="needle"></div>
+    </div>
+    <div class="tuner-labels"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
+    <div id="cents" class="cents"></div>
+  </section>
+
+  <footer>
+    <label id="mic-level" class="input-level" hidden>Mic level
+      <meter id="level" min="0" max="60" value="0"></meter>
+    </label>
+    <p id="status" class="status" role="status"></p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
