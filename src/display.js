@@ -3,10 +3,15 @@
 import { pretty, findChordTone, defaultName, octaveFor } from './chords.js';
 import { $ } from './ui.js';
 
-const IN_TUNE_CENTS = 5;
+const ENTER_IN_TUNE_CENTS = 8;
+const LEAVE_IN_TUNE_CENTS = 12;
+const CENTS_SMOOTHING = 0.28;
 
 let chord = null;
 let shownKey; // what the note area shows now, to skip redundant DOM updates
+let tunerMidi = null;
+let displayedCents = 0;
+let inTune = false;
 
 /** Show the selected chord: symbol and chord tones with their intervals. */
 export function showChord(newChord) {
@@ -28,6 +33,8 @@ export function showChord(newChord) {
  */
 export function showNote(note, listening) {
   if (!note) {
+    tunerMidi = null;
+    inTune = false;
     showIdle(listening);
     return;
   }
@@ -47,14 +54,21 @@ export function showNote(note, listening) {
   }
 
   // Intonation (independent of chord membership)
-  const inTune = Math.abs(note.cents) <= IN_TUNE_CENTS;
+  if (note.midi !== tunerMidi) {
+    tunerMidi = note.midi;
+    displayedCents = note.cents;
+    inTune = false;
+  } else {
+    displayedCents += CENTS_SMOOTHING * (note.cents - displayedCents);
+  }
+  const magnitude = Math.round(Math.abs(displayedCents));
+  inTune = magnitude <= (inTune ? LEAVE_IN_TUNE_CENTS : ENTER_IN_TUNE_CENTS);
   const needle = $('needle');
-  needle.style.left = `${50 + Math.max(-50, Math.min(50, note.cents))}%`;
+  needle.style.left = `${50 + Math.max(-50, Math.min(50, displayedCents))}%`;
   needle.className = 'tuner-needle visible' + (inTune ? ' in-tune' : '');
-  const rounded = Math.round(note.cents);
-  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '±';
-  const verdict = inTune ? 'in tune' : note.cents > 0 ? 'sharp' : 'flat';
-  $('cents').textContent = `${sign}${Math.abs(rounded)} ¢  ·  ${verdict}`;
+  const sign = magnitude === 0 ? '±' : displayedCents < 0 ? '−' : '+';
+  const verdict = inTune ? 'in tune' : displayedCents > 0 ? 'sharp' : 'flat';
+  $('cents').textContent = `${sign}${magnitude} ¢  ·  ${verdict}`;
   $('cents').className = 'cents ' + (inTune ? 'in-tune' : 'off');
   $('freq').textContent = `${note.freq.toFixed(1)} Hz`;
 }

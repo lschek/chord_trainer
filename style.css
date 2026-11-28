@@ -300,10 +300,10 @@ input[type="range"] { accent-color: var(--fg); }
   background-position: -1px 100%;
   background-repeat: no-repeat;
 }
-.tuner-zone {          /* ±5 cents = 10% of the 100-cent range */
+.tuner-zone {          /* ±8 cents = 16% of the 100-cent range */
   position: absolute;
   top: 0; bottom: 0;
-  left: 45%; width: 10%;
+  left: 42%; width: 16%;
   background: var(--in-tune-zone);
 }
 .tuner-center {
@@ -321,7 +321,6 @@ input[type="range"] { accent-color: var(--fg); }
   transform: translateX(-50%);
   background: var(--off);
   visibility: hidden;
-  transition: left 60ms linear;
 }
 .tuner-needle.visible { visibility: visible; }
 .tuner-needle.in-tune { background: var(--in-tune); }

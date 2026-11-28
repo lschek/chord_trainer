@@ -7,7 +7,9 @@ Pick a chord, play, and the app shows:
 
 - **which note you are playing** (with octave),
 - **whether it belongs to the chord** (the matching chord tone lights up, any octave),
-- **how in tune it is** (−50 … +50 cents; ±5 cents counts as in tune).
+- **how in tune it is** (−50 … +50 cents). The needle and cents reading are
+  damped while you stay on the same note. The indicator goes green within
+  ±8 displayed cents and stays green until the reading exceeds ±12 cents.
 
 A chord tone can be out of tune and a wrong note can be perfectly in tune, so the two are
 shown separately. A sustained chord and a metronome can play along. Use **wired
