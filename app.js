@@ -46,8 +46,41 @@ let ctx = null;
 let accompaniment = null;
 let metronome = null;
 
+// iOS plays Web Audio as "ambient" sound by default, which the ring/silent switch mutes.
+// Ask for the "playback" category instead, like music and video apps. Safari 16.4+
+// supports navigator.audioSession; older iOS switches category when an <audio>
+// element plays, so a silent looping one does the same job there.
+function setAudioSession(type) {
+  if (navigator.audioSession) {
+    navigator.audioSession.type = type;
+  } else if (type === 'playback' && /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) {
+    playSilentLoop();
+  }
+}
+
+let silentAudio = null;
+function playSilentLoop() {
+  if (silentAudio) return;
+  // 0.1 s of 8-bit silence (unsigned 8-bit PCM: 128 = zero).
+  const n = 800;
+  const bytes = new Uint8Array(44 + n);
+  const view = new DataView(bytes.buffer);
+  const str = (o, t) => [...t].forEach((c, i) => bytes[o + i] = c.charCodeAt(0));
+  str(0, 'RIFF'); view.setUint32(4, 36 + n, true); str(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, 8000, true); view.setUint32(28, 8000, true);
+  view.setUint16(32, 1, true); view.setUint16(34, 8, true);
+  str(36, 'data'); view.setUint32(40, n, true);
+  bytes.fill(128, 44);
+  silentAudio = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+  silentAudio.loop = true;
+  silentAudio.setAttribute('playsinline', '');
+  silentAudio.play().catch(() => { silentAudio = null; });
+}
+
 function getAudio() {
   if (!ctx) {
+    setAudioSession('playback');
     ctx = new AudioContext({ latencyHint: 'interactive' });
     accompaniment = new Accompaniment(ctx, { volume: state.volume });
     accompaniment.setChord(chordFrequencies());
@@ -220,6 +253,7 @@ async function startMic() {
     window.simulate = (hz) => simOsc.frequency.setValueAtTime(hz, ac.currentTime);
     setStatus(`Simulated input at ${simulateHz} Hz — call simulate(hz) in the console to change it.`);
   } else {
+    setAudioSession('play-and-record');
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
@@ -246,6 +280,7 @@ function stopMic() {
   micStream?.getTracks().forEach((t) => t.stop());
   simOsc?.stop();
   micStream = simOsc = detector = null;
+  if (ctx && !simulateHz) setAudioSession('playback');
   micRunning = false;
   stabilizer.reset();
   $('mic-level').hidden = true;
