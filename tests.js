@@ -10,6 +10,7 @@ import { detectPitch, NoteStabilizer } from './src/pitch.js';
 import { Tuner } from './src/tuner.js';
 import { Metronome } from './src/metronome.js';
 import { Accompaniment } from './src/accompaniment.js';
+import { CatchGame, catchTargets } from './src/catch-game.js';
 
 const out = document.getElementById('out');
 let passed = 0, failed = 0;
@@ -277,6 +278,38 @@ section('Chord playback');
   acc.stop();
   acc.stop();
   check('Stopping twice fades out once', !acc.playing && log.join(' ') === 'create in out create in out');
+}
+
+section('Catch the Chord');
+{
+  const em7 = buildChord('E', 'm7');
+  const targets = catchTargets(em7, 28, 50); // E1 … D3
+  check('Em7 from E1 to D3: E1 G1 B1 D2 E2 G2 B2 D3',
+    eq(targets.map((t) => t.tone.name + t.octave), ['E1', 'G1', 'B1', 'D2', 'E2', 'G2', 'B2', 'D3']),
+    targets.map((t) => t.tone.name + t.octave).join(' '));
+
+  const game = new CatchGame(em7, { low: 28, high: 50, tolerance: 10, holdMs: 400 });
+  // Play a note steadily for `ms`, then stop; returns the 'caught' result, or the last one.
+  const play = (midi, cents, from, ms) => {
+    let r, caughtResult;
+    for (let t = from; t <= from + ms; t += 30) {
+      r = game.update({ midi, cents }, t);
+      if (r.event === 'caught') caughtResult = r;
+    }
+    game.update(null, from + ms + 30);
+    return caughtResult ?? r;
+  };
+  check('Out of tune: landing is recorded, not caught',
+    play(40, 36, 0, 600).event === 'landing' && game.targets.find((t) => t.midi === 40).last === 36 && game.caughtCount === 0);
+  check('In tune but too short: still holding', play(40, 4, 1000, 300).event === 'holding');
+  const caught = play(40, 4, 2000, 450);
+  check('Held in tune long enough: caught, with its cents', caught.event === 'caught' && caught.target.cents === 4);
+  check('A note outside the chord is wrong', game.update({ midi: 41, cents: 0 }, 3000).event === 'wrong');
+  check('A chord tone outside the range is reported', game.update({ midi: 52, cents: 0 }, 3100).event === 'outside');
+  let t = 4000;
+  for (const target of game.targets) if (!target.caught) { play(target.midi, -2, t, 450); t += 1000; }
+  check('Catching every target finishes the round', game.done && game.caughtCount === 8 && Math.abs(game.accuracy - 2.25) < 1e-9,
+    `${game.caughtCount} caught, ${game.accuracy} ¢ avg`);
 }
 
 const summary = document.getElementById('summary');

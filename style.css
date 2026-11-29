@@ -58,6 +58,9 @@ button:disabled { cursor: default; opacity: 0.55; }
 .topbar h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
 
 .field { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.topbar-right { display: flex; align-items: center; gap: 20px; }
+.nav-link { color: var(--highlight); text-decoration: none; font-weight: 500; }
+.nav-link:hover { text-decoration: underline; }
 
 /* ---------- page layout ----------
    Computer: controls in a fixed-width left column, the display fills the rest and

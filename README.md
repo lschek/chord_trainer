@@ -31,6 +31,10 @@ headphones** when they play, so the microphone hears only your bass.
 | **Metronome** | Tempo 30–300 BPM (hold − / + to change faster), meter (2/4 … 7/8 or off) and volume. Beat 1 is accented; the dots show the current beat. In x/8 meters the BPM counts eighth notes. |
 | A4 (top right) | Tuning reference for the tuner and the sound (default 440 Hz). |
 
+**Catch the Chord** (link at the top right, `catch.html`) is a game mode: every chord tone
+in every octave of the chosen range (E1–G2, E1–D3 or E1–G4) is a target. Hold a note in
+tune (±5, ±10 or ±15 ¢) for a moment to catch it; each target shows where you landed.
+
 All settings are remembered in the browser.
 
 Notes are shown at **sounding pitch** (C4 = middle C), so the open strings are E1, A1, D2
