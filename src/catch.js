@@ -236,12 +236,14 @@ function renderStrip(currentDone = false) {
     if (i === index) li.setAttribute('aria-current', 'step');
     return li;
   });
-  // The chord selected in the picker, previewed where "+ Add" would put it (with an
-  // empty list it is the chord the game uses).
-  const preview = document.createElement('li');
-  preview.className = seq.length ? 'preview' : 'current';
-  preview.textContent = symbol(pickerChord());
-  preview.title = seq.length ? 'Selected, not added yet' : 'Selected chord';
+  // With an empty list the game plays the picker's chord: show that one as current.
+  if (!seq.length) {
+    const li = document.createElement('li');
+    li.className = 'current';
+    li.textContent = symbol(pickerChord());
+    li.setAttribute('aria-current', 'step');
+    items.push(li);
+  }
   if (settings.catchLoop) {
     const loop = document.createElement('li');
     loop.className = 'loop';
@@ -249,7 +251,7 @@ function renderStrip(currentDone = false) {
     loop.title = 'Loop: starts again after the last chord';
     items.push(loop);
   }
-  $('strip').replaceChildren(...items, preview);
+  $('strip').replaceChildren(...items);
 }
 
 // ---------- board ----------
