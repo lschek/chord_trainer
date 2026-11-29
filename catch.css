@@ -147,9 +147,11 @@
 .feedback.done { color: var(--in-tune); font-weight: 600; }
 
 .score { flex: 0 0 auto; text-align: right; font-variant-numeric: tabular-nums; }
-.score-count { font-size: clamp(1.8rem, 4.5cqi, 3rem); font-weight: 600; line-height: 1; }
+/* Fixed widths, so "0 / 9" vs "10 / 10" or a longer time does not resize the tuner:
+   room for two-digit counts (3.5 em) and "12:59 · 12.3 ¢ avg" (8.7 em). */
+.score-count { min-width: 3.6em; font-size: clamp(1.8rem, 4.5cqi, 3rem); font-weight: 600; line-height: 1; }
 .score-total { color: var(--muted); font-weight: 500; }
-.score-meta { margin-top: 4px; color: var(--muted); }
+.score-meta { min-width: 9em; margin-top: 4px; color: var(--muted); white-space: nowrap; }
 
 .progress { height: 5px; border-radius: 3px; background: var(--faint); overflow: hidden; }
 .progress span {
