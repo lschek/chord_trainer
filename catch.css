@@ -185,6 +185,7 @@
 }
 .strip li.done { color: var(--in-tune); opacity: 1; }
 .strip li.current { background: var(--highlight); color: var(--on-highlight); opacity: 1; }
+.strip li.preview { padding: 2px 11px; border: 1px dashed var(--muted); opacity: 0.7; }
 
 /* ---------- chord panels: current, next (dimmed), upcoming (hidden) ----------
    When the current chord is complete it collapses, the next one moves up and

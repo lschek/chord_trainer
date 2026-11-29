@@ -163,16 +163,22 @@ function renderSequence() {
 
 /** One-line overview of the sequence on the board: done ✓, current, upcoming. */
 function renderStrip(currentDone = false) {
-  // Never empty (it keeps its height): without a list it shows the picker's chord.
-  const seq = sequence().length ? sequence() : [pickerChord()];
-  $('strip').replaceChildren(...seq.map((spec, i) => {
+  const seq = sequence();
+  const items = seq.map((spec, i) => {
     const done = i < index || (i === index && currentDone);
     const li = document.createElement('li');
     li.className = done ? 'done' : i === index ? 'current' : '';
     li.textContent = (done ? '✓ ' : '') + symbol(spec);
     if (i === index) li.setAttribute('aria-current', 'step');
     return li;
-  }));
+  });
+  // The chord selected in the picker, previewed where "+ Add" would put it (with an
+  // empty list it is the chord the game uses).
+  const preview = document.createElement('li');
+  preview.className = seq.length ? 'preview' : 'current';
+  preview.textContent = symbol(pickerChord());
+  preview.title = seq.length ? 'Selected, not added yet' : 'Selected chord';
+  $('strip').replaceChildren(...items, preview);
 }
 
 // ---------- board ----------
@@ -518,12 +524,14 @@ $('bpm').addEventListener('change', (e) => setBpm(e.target.valueAsNumber));
 holdRepeat($('bpm-down'), () => setBpm(settings.bpm - 1));
 holdRepeat($('bpm-up'), () => setBpm(settings.bpm + 1));
 
-// Meter (shared with the Chord Trainer page)
-$('meter').replaceChildren(...METERS.map((m) => new Option(m.name === 'Off' ? 'No accent' : m.name, m.id)));
-$('meter').value = settings.meter;
-$('meter').addEventListener('change', (e) => {
-  update('meter', e.target.value);
-  metronome?.setAccents(METERS.find((m) => m.id === settings.meter).accents);
+// Meter (shared with the Chord Trainer page, same buttons)
+const refreshMeters = choiceGroup($('meters'), METERS.map((m) => ({ label: m.name, value: m.id })), {
+  isSelected: (v) => v === settings.meter,
+  onPick: (v) => {
+    update('meter', v);
+    metronome?.setAccents(METERS.find((m) => m.id === settings.meter).accents);
+    refreshMeters();
+  },
 });
 
 $('chord-volume').value = settings.chordVolume;
