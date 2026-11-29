@@ -60,8 +60,15 @@
 /* Header: note heard now | feedback | score */
 .board-head { display: flex; align-items: center; gap: clamp(16px, 3cqi, 36px); }
 
-.now { flex: 0 0 auto; min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
-.now-note { font-size: clamp(2.6rem, 7vh, 4.6rem); font-weight: 600; line-height: 1; }
+/* Fixed width (in note-font ems) so the tuner does not move as the note changes:
+   fits the widest names, e.g. C♯2 (1.5 em) and C♯♯3 (2.0 em). */
+.now {
+  flex: 0 0 2.1em;
+  font-size: clamp(2.6rem, 7vh, 4.6rem);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.now-note { font-size: 1em; font-weight: 600; line-height: 1; white-space: nowrap; }
 
 /* The trainer's tuner, with the zone set to the game's tolerance */
 .now-tuner { flex: 1 1 0; min-width: 0; }
