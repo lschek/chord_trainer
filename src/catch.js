@@ -120,7 +120,7 @@ $('new-round').addEventListener('click', restart);
 
 function renderSequence() {
   $('seq-add').textContent = `+ Add ${symbol(pickerChord())}`;
-  $('seq-clear').hidden = !sequence().length;
+  $('seq-clear').classList.toggle('unused', !sequence().length); // keeps its space
   $('seq-hint').textContent = sequence().length
     ? `${sequence().length} chord${sequence().length > 1 ? 's' : ''}, played in order`
     : 'Empty: playing the chord selected above.';

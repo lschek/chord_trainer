@@ -10,9 +10,21 @@
 .sequence { display: grid; gap: 10px; }
 .seq-head, .seq-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .seq-head h2 { margin: 0; font-size: 0.95rem; }
-.seq-hint { margin: 0; color: var(--muted); font-size: 0.85rem; }
-.seq-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.seq-list:empty { display: none; }
+.seq-hint { margin: 0; min-width: 0; color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seq-list {   /* one line (scrolls sideways), so the column and the board keep their height */
+  display: flex;
+  gap: 6px;
+  height: 46px;      /* a row of chord tags plus room for the scrollbar */
+  align-items: flex-start;
+  margin: 0;
+  padding: 2px 0 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  list-style: none;
+}
+.seq-list .chip { flex: none; }
+#seq-clear.unused { visibility: hidden; }
 .chip {
   display: flex;
   align-items: center;
@@ -51,8 +63,17 @@
   background: var(--panel);
 }
 
+/* Computer: a fixed window as tall as the left column (down to "How to play"); its
+   own content does not size it (contain: size), so adding chords never makes it grow.
+   Chords that do not fit fade out at the bottom. */
 @media (min-width: 800px) {
-  .board { position: sticky; top: 16px; align-self: start; }
+  .board { align-self: stretch; contain: size; min-height: 560px; }
+  .panels {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), transparent);
+  }
 }
 
 /* Header: note heard now | feedback | score */
