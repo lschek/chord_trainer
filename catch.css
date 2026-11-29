@@ -75,7 +75,14 @@
 .game-controls .small-btn { min-height: 50px; padding: 0 16px; }
 
 .game-settings { display: grid; gap: 6px; }
-.game-settings h2 { margin-bottom: 4px; }
+.game-tabs button { font-weight: 600; }
+
+/* Settings of the selected game: same height for both, so switching moves nothing. */
+.mode-section { display: grid; gap: 6px; align-content: start; height: 80px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.mode-section[hidden] { display: none; }
+.mode-hint { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+
+.loop-check { flex: none; margin-left: auto; font-weight: 500; font-size: 0.9rem; }
 .check { display: flex; flex: 0 0 9rem; align-items: center; gap: 10px; min-height: 32px; color: var(--fg); cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--in-tune); cursor: pointer; }
 .game-settings .setting > input[type="range"] { flex: 1 1 0; min-width: 0; }
@@ -151,6 +158,18 @@
    room for two-digit counts (3.5 em) and "12:59 · 12.3 ¢ avg" (8.7 em). */
 .score-count { min-width: 3.6em; font-size: clamp(1.8rem, 4.5cqi, 3rem); font-weight: 600; line-height: 1; }
 .score-total { color: var(--muted); font-weight: 500; }
+/* Walk: one dot per expected note of the chord, coloured by how it went */
+.slot-dots { display: none; justify-content: flex-end; align-items: center; gap: 5px; min-width: 3.6em; height: 1em;
+  font-size: clamp(1.8rem, 4.5cqi, 3rem); }
+.walk .slot-dots { display: flex; }
+.walk .score-count { display: none; }
+.slot-dots span { flex: 0 1 18px; height: 18px; min-width: 6px; border-radius: 50%; background: var(--faint); }
+.slot-dots span.now { box-shadow: 0 0 0 2px var(--highlight); }
+.slot-dots span.good { background: var(--in-tune); }
+.slot-dots span.off { background: var(--off); }
+.slot-dots span.wrong { background: var(--outside); }
+.slot-dots span.miss { background: var(--line); }
+
 .score-meta { min-width: 9em; margin-top: 4px; color: var(--muted); white-space: nowrap; }
 
 .progress { height: 5px; border-radius: 3px; background: var(--faint); overflow: hidden; }

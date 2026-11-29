@@ -10,6 +10,7 @@ import { Tuner } from './tuner.js';
 import { Accompaniment } from './accompaniment.js';
 import { Metronome, METERS } from './metronome.js';
 import { CatchGame, RANGES, TOLERANCES, HOLD_TIMES, catchTargets } from './catch-game.js';
+import { WalkJudge } from './walk.js';
 
 const ANALYSIS_INTERVAL_MS = 30;
 const NEXT_CHORD_PAUSE_MS = 700;   // show the completed chord briefly …
@@ -57,19 +58,33 @@ let game = null;
 let index = 0;            // position in the sequence
 let nextTimer = null;     // pending switch to the next chord
 let totals = null;        // { start, notes, centsSum } over the whole sequence
-let results = [];         // timed mode: { caught, total } per chord, of the latest pass
-let lastPass = null;      // timed mode with Loop: share of notes caught in the last full pass
-let chordEnd = null;      // timed mode: when the current chord's time is up (ms)
+let results = [];         // Walk: { good, total } per chord, of the latest pass
+let lastPass = null;      // Walk with Loop: share of good notes in the last full pass
+let chordEnd = null;      // Walk: when the current chord's time is up (ms)
+let judge = null;         // Walk: rates the notes of the current chord (walk.js)
 
-// Timed mode ("1 bar", "2 bars", "4 bars"): each chord lasts that many bars at the
-// metronome's tempo and meter, then the next one comes, caught or not; the result per
-// chord is shown at the end. Default ("Catch all"): a chord stays until every note is caught.
-const timed = () => settings.catchBars > 0;
-function beatsPerChord() {
+// Two games:
+// - Catch all (default): a chord stays until every note in the range is caught.
+// - Walk: each chord lasts a number of bars at the metronome's tempo and meter, then the
+//   next one comes. The player walks in a chosen rhythm (1 or 2 notes per bar, or every
+//   beat); each expected note is rated (on time, chord tone, in tune), see walk.js.
+const timed = () => settings.catchMode === 'walk';
+function beatsPerBar() {
   const beats = METERS.find((m) => m.id === settings.meter).accents.length;
-  return settings.catchBars * (beats > 1 ? beats : 4); // meter "Off" counts as 4/4
+  return beats > 1 ? beats : 4; // meter "Off" counts as 4/4
 }
+const beatsPerChord = () => settings.walkBars * beatsPerBar();
 const chordDuration = () => beatsPerChord() * 60000 / settings.bpm;
+const slotsPerChord = () => settings.walkBars * (settings.walkNotes || beatsPerBar());
+
+function createJudge() {
+  const slotMs = chordDuration() / slotsPerChord();
+  return new WalkJudge({
+    start: chordEnd - chordDuration(), slotMs, count: slotsPerChord(),
+    tolerance: settings.catchTolerance,
+    isChordTone: (midi) => !!findChordTone(chord, ((midi % 12) + 12) % 12),
+  });
+}
 
 const sequence = () => settings.catchSequence;
 const pickerChord = () => ({ root: settings.root, type: settings.type });
@@ -96,34 +111,40 @@ function startChord() {
   const spec = currentSpec();
   chord = buildChord(spec.root, spec.type);
   const { low, high } = range();
-  game = new CatchGame(chord, { low, high, tolerance: settings.catchTolerance, holdMs: settings.catchHold });
+  // In Walk the grid is a map of the notes played, so a short hold is enough there.
+  const holdMs = timed() ? Math.min(settings.catchHold, 250) : settings.catchHold;
+  game = new CatchGame(chord, { low, high, tolerance: settings.catchTolerance, holdMs });
+  judge = null;
   tuner.reset();
   renderPanels();
   renderNow(null);
   accompaniment?.setChord(chordFrequencies()); // the chord sound follows the current chord
   renderSequence();
-  setFeedback(running() ? 'Play a chord tone and hold it in tune.' : 'Press Start game to play.');
+  const hint = timed() ? `Walk: one note per dot, ${slotsPerChord()} on this chord.` : 'Play a chord tone and hold it in tune.';
+  setFeedback(running() ? hint : 'Press Start game to play.');
   // The metronome's first click is 50 ms after the start (see Metronome.start).
   if (running() && timed() && chordEnd === null) chordEnd = performance.now() + 50 + chordDuration();
   document.querySelector('.progress').classList.toggle('timer', timed());
+  document.querySelector('.score').classList.toggle('walk', timed());
+  renderDots();
 }
 
 /** Timed mode: the current chord's time is up. */
 function timeUp() {
-  results[index] = { caught: game.caughtCount, total: game.targets.length };
+  results[index] = { good: judge?.good ?? 0, total: slotsPerChord() };
   const next = after(index);
   const passDone = next === null || next === 0;
-  const caught = results.reduce((s, r) => s + r.caught, 0);
+  const good = results.reduce((s, r) => s + r.good, 0);
   const total = results.reduce((s, r) => s + r.total, 0);
-  if (passDone && caught === total) fanfare();
+  if (passDone && good === total) fanfare();
   if (next === null) {
-    renderStrip();
     stopGame();
-    setFeedback(`Done: ${caught} of ${total} notes caught (${Math.round(100 * caught / total)} %)`,
-      caught === total ? 'done' : 'warn');
+    renderStrip();
+    setFeedback(`Done: ${good} of ${total} notes on time and in tune (${Math.round(100 * good / total)} %)`,
+      good === total ? 'done' : 'warn');
     return;
   }
-  if (passDone) lastPass = Math.round(100 * caught / total); // Loop: shown in the strip
+  if (passDone) lastPass = Math.round(100 * good / total); // Loop: shown in the strip
   const nextEnd = chordEnd + chordDuration(); // stays on the beat, no drift
   index = next;
   startChord(); // straight away: the next chord's time is already running
@@ -131,11 +152,7 @@ function timeUp() {
 }
 
 function chordDone(now) {
-  if (timed()) { // stay on this chord until its time is up
-    setFeedback('All caught! The next chord comes with the next bar.', 'done');
-    chime(chord.tones[0].pc + 60);
-    return;
-  }
+  if (timed()) return; // Walk: the chord changes with the bar, not when the grid is full
   totals.start ??= game.started;
   totals.notes += game.targets.length;
   totals.centsSum += game.accuracy * game.targets.length;
@@ -223,12 +240,12 @@ function renderSequence() {
 function renderStrip(currentDone = false) {
   const seq = sequence();
   const items = seq.map((spec, i) => {
-    const result = i === index ? null : results[i];
+    const result = i === index && running() ? null : results[i]; // the playing chord has no result yet
     const done = !result && (i < index || (i === index && currentDone));
     const li = document.createElement('li');
     if (result) { // timed mode: caught / total of the latest pass
-      li.className = result.caught === result.total ? 'done' : 'partial';
-      li.textContent = `${symbol(spec)} ${result.caught}/${result.total}`;
+      li.className = result.good === result.total ? 'done' : 'partial';
+      li.textContent = `${symbol(spec)} ${result.good}/${result.total}`;
       return li;
     }
     li.className = done ? 'done' : i === index ? 'current' : '';
@@ -379,12 +396,10 @@ function renderScore(now = performance.now()) {
   $('accuracy').textContent = acc === null ? '– ¢ avg' : `${acc.toFixed(1)} ¢ avg`;
   const progress = document.querySelector('.progress');
   if (timed() && chordEnd !== null) {
-    const beats = beatsPerChord();
     const passed = 1 - Math.max(0, chordEnd - now) / chordDuration();
-    $('caught').textContent = Math.max(1, Math.min(beats, Math.floor(passed * beats) + 1));
-    $('total').textContent = beats;
-    $('clock').textContent = `${caught}/${total} notes`;
+    $('clock').textContent = `${judge?.good ?? 0}/${slotsPerChord()} on time`;
     progress.style.setProperty('--done', Math.max(0, passed));
+    renderDots(now);
     return;
   }
   $('caught').textContent = caught;
@@ -439,17 +454,19 @@ function analyse() {
   if (!playing) return; // mic test: level and tuner only
   // Only fresh readings count for catching: the tuner keeps showing a note briefly
   // after it fades, which must not complete a hold.
-  const result = game.update(freq != null ? note : null, now);
+  const fresh = freq != null ? note : null;
+  const result = game.update(fresh, now);
   setLive(result.target?.midi ?? null);
-  if (timed() && chordEnd !== null) {
+  if (timed()) {
+    if (chordEnd === null) return;
+    judge ??= createJudge();
+    walkFeedback(judge.update(now, fresh, 20 * Math.log10(Math.max(level, 1e-6))));
+    if (result.target) renderCell(result.target, result.progress ?? 0); // the grid as a map
     renderScore(now);
-    if (now >= chordEnd) {
-      timeUp();
-      return;
-    }
-  } else {
-    renderClock(now);
+    if (now >= chordEnd) timeUp();
+    return;
   }
+  renderClock(now);
 
   if (game.done && result.event !== 'caught') return; // keep the result on screen
   const name = result.target && `${pretty(result.target.tone.name)}${result.target.octave}`;
@@ -484,6 +501,35 @@ function analyse() {
       }
       break;
   }
+}
+
+/** Walk: say how each expected note went. */
+function walkFeedback(rated) {
+  for (const { index: i, result, note } of rated) {
+    const n = i + 1;
+    const name = note && pretty(defaultName(((note.midi % 12) + 12) % 12, chord.root));
+    if (result === 'good') setFeedback(`Note ${n}: ${name} ${formatCents(note.cents)} ✓`, 'good');
+    else if (result === 'off') setFeedback(`Note ${n}: ${name} ${formatCents(note.cents)} · out of tune`, 'warn');
+    else if (result === 'wrong') setFeedback(`Note ${n}: ${name} is not in ${pretty(chord.root)}${chord.type.suffix}`, 'bad');
+    else setFeedback(`Note ${n}: missed`, 'warn');
+  }
+}
+
+/** Walk: one dot per expected note of the current chord, coloured by its rating. */
+function renderDots(now = performance.now()) {
+  const box = $('slot-dots');
+  const count = timed() ? slotsPerChord() : 0;
+  if (box.children.length !== count) {
+    box.replaceChildren(...Array.from({ length: count }, () => document.createElement('span')));
+  }
+  if (!count) return;
+  const slotMs = chordDuration() / count;
+  const start = chordEnd === null ? null : chordEnd - chordDuration();
+  [...box.children].forEach((dot, i) => {
+    const result = judge?.slots[i].result;
+    const current = start !== null && !result && now >= start + i * slotMs - 100 && now < start + (i + 1) * slotMs;
+    dot.className = (result ?? '') + (current ? ' now' : '');
+  });
 }
 
 // ---------- sounds ----------
@@ -656,12 +702,31 @@ $('loop').addEventListener('change', (e) => {
   renderSequence();
 });
 
-const MODES = [{ label: 'Catch all', value: '0' }, { label: '1 bar', value: '1' },
-  { label: '2 bars', value: '2' }, { label: '4 bars', value: '4' }];
-const refreshModes = choiceGroup($('modes'), MODES, {
-  isSelected: (v) => Number(v) === settings.catchBars,
-  onPick: (v) => { update('catchBars', Number(v)); refreshModes(); if (running()) stopGame(); restart(); },
+// Game tabs: each shows only its own settings (the sections have the same height).
+function showMode() {
+  $('mode-all').hidden = timed();
+  $('mode-walk').hidden = !timed();
+}
+const refreshModes = choiceGroup($('modes'), [{ label: 'Catch all', value: 'all' }, { label: 'Walk', value: 'walk' }], {
+  isSelected: (v) => v === settings.catchMode,
+  onPick: (v) => {
+    update('catchMode', v);
+    refreshModes();
+    showMode();
+    if (running()) stopGame();
+    restart();
+  },
 });
+showMode();
+
+function walkSetting(id, key, items) {
+  const refresh = choiceGroup($(id), items, {
+    isSelected: (v) => Number(v) === settings[key],
+    onPick: (v) => { update(key, Number(v)); refresh(); if (running()) stopGame(); restart(); },
+  });
+}
+walkSetting('walk-bars', 'walkBars', [{ label: '1 bar', value: '1' }, { label: '2 bars', value: '2' }, { label: '4 bars', value: '4' }]);
+walkSetting('walk-notes', 'walkNotes', [{ label: '1 per bar', value: '1' }, { label: '2 per bar', value: '2' }, { label: 'Every beat', value: '0' }]);
 
 const refreshHolds = choiceGroup($('holds'), HOLD_TIMES.map((ms) => ({ label: `${ms / 1000} s`, value: String(ms) })), {
   isSelected: (v) => Number(v) === settings.catchHold,

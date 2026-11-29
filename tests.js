@@ -11,6 +11,7 @@ import { Tuner } from './src/tuner.js';
 import { Metronome } from './src/metronome.js';
 import { Accompaniment } from './src/accompaniment.js';
 import { CatchGame, catchTargets } from './src/catch-game.js';
+import { WalkJudge } from './src/walk.js';
 
 const out = document.getElementById('out');
 let passed = 0, failed = 0;
@@ -314,6 +315,49 @@ section('Catch the Chord');
   for (const target of game.targets) if (!target.caught) { play(target.midi, -2, t, 450); t += 1000; }
   check('Catching every target finishes the round', game.done && game.caughtCount === 8 && Math.abs(game.accuracy - 2.25) < 1e-9,
     `${game.caughtCount} caught, ${game.accuracy} ¢ avg`);
+}
+
+section('Walk rating');
+{
+  // Em7, two slots per bar 1000 ms apart (half notes at 120 BPM), tolerance 10 ¢.
+  const em7 = buildChord('E', 'm7');
+  const make = () => new WalkJudge({ start: 0, slotMs: 1000, count: 4, tolerance: 10,
+    isChordTone: (midi) => !!findChordTone(em7, midi % 12) });
+  // Play `notes` ([startMs, endMs, midi, cents]) as 30 ms frames: a note is confirmed by
+  // the detector 90 ms after it starts and its level decays; silence in between.
+  function play(judge, notes, until = 4500) {
+    const results = [];
+    for (let t = 0; t <= until; t += 30) {
+      const n = notes.find(([a, b]) => t >= a && t < b);
+      const confirmed = n && t >= n[0] + 90;
+      const db = n ? -20 - (t - n[0]) / 40 : -70;
+      results.push(...judge.update(t, confirmed ? { midi: n[2], cents: n[3] } : null, db));
+    }
+    return judge.slots.map((sl) => sl.result).join(' ');
+  }
+  check('Walking line in two, on time and in tune: all good',
+    play(make(), [[0, 950, 40, 2], [1000, 1950, 43, -3], [2000, 2950, 47, 4], [3000, 3950, 38, 1]]) === 'good good good good');
+  check('One bowed note held through all slots: only the first counts',
+    play(make(), [[0, 4000, 40, 0]]) === 'good miss miss miss');
+  {
+    // The same note plucked again on every slot: re-attacks are new notes.
+    const judge = make();
+    const notes = [[0, 980, 40, 0], [1000, 1980, 40, 0], [2000, 2980, 40, 0], [3000, 3980, 40, 0]];
+    const results = [];
+    for (let t = 0; t <= 4500; t += 30) {
+      const n = notes.find(([a, b]) => t >= a && t < b);
+      // no silence between the plucks: the level just jumps back up
+      const db = n ? -20 - (t - n[0]) / 25 : -70;
+      results.push(...judge.update(t, n && t >= 90 ? { midi: 40, cents: 0 } : null, db));
+    }
+    check('Same note plucked on every slot: each pluck counts',
+      judge.slots.map((sl) => sl.result).join(' ') === 'good good good good',
+      judge.slots.map((sl) => sl.result).join(' '));
+  }
+  check('Wrong and out-of-tune notes are rated as such',
+    play(make(), [[0, 950, 41, 0], [1000, 1950, 43, 25]], 2500).split(' ').slice(0, 2).join(' ') === 'wrong off');
+  check('A start far after the slot does not count',
+    play(make(), [[600, 950, 40, 0]], 1500).split(' ')[0] === 'miss');
 }
 
 const summary = document.getElementById('summary');

@@ -39,14 +39,20 @@ hold time (0.25–2 s) to catch it; sliding through a note does not count. Each 
 where you landed on a small gauge scaled to the tolerance (the green window is always the
 middle third), the big tuner shows what you are playing now in cents. **Test mic** checks
 the microphone (level and tuner) without starting the game. When every note of a chord
-is caught, the next chord moves up. **Mode** chooses how chords advance: **Catch all** (default)
-keeps a chord until every note is caught; **1 / 2 / 4 bars** gives each chord that many
-bars at the metronome's tempo and meter (the counter at the top right shows the beat),
-then moves on, and shows caught / total per chord at the end. **Loop sequence** starts
-again after the last chord, endlessly; in the bar modes the strip shows the latest results
-and the share caught in the last full pass. **Game settings** also switch the chord sound and a
-metronome (both off by default, each with its own volume, only sounding while the game
-runs) and the game sounds (on by default).
+is caught, the next chord moves up.
+
+The settings box has two games, each with its own settings:
+
+- **Catch all** (default): a chord stays until every note is caught (with **Hold**).
+- **Walk**: each chord lasts **1, 2 or 4 bars** at the metronome's tempo and meter, then
+  the next one comes. You walk in a chosen rhythm (**1 or 2 notes per bar, or every
+  beat**). Each expected note is a dot at the top right and is rated by the note that
+  *starts* near it: green = chord tone in tune, orange = out of tune, red = not in the
+  chord, grey = missed. A note held through several dots only counts once; playing the
+  same note again counts as a new note. The result is shown per chord ("Em7 2/2") and in
+  total.
+
+**Loop** (next to the chord list) starts the sequence again after the last chord.
 
 All settings are remembered in the browser.
 

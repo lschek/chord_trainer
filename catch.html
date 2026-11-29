@@ -26,6 +26,7 @@
     <section class="card picker chords" aria-labelledby="chords-title">
       <div class="card-head">
         <h2 id="chords-title">Chords to practise</h2>
+        <label class="check loop-check" title="Start again after the last chord"><input type="checkbox" id="loop"> Loop</label>
         <button id="seq-clear" class="small-btn" type="button">Clear</button>
       </div>
       <ol id="seq-list" class="seq-list" aria-label="Chords in order"></ol>
@@ -44,14 +45,25 @@
         <button id="new-round" class="small-btn" type="button" title="Start the sequence again">Restart</button>
       </div>
 
-      <section class="card game-settings" aria-labelledby="settings-title">
-        <h2 id="settings-title">Game settings</h2>
-        <div class="setting">
-          <span class="setting-label">Mode</span>
-          <div class="seg small grow" id="modes" role="radiogroup" aria-label="Mode"></div>
+      <section class="card game-settings" aria-label="Game settings">
+        <div class="seg game-tabs" id="modes" role="radiogroup" aria-label="Game"></div>
+        <!-- Settings of the selected game; both sections have the same height. -->
+        <div class="mode-section" id="mode-all">
+          <p class="mode-hint">A chord stays until all its notes are caught.</p>
+          <div class="setting">
+            <span class="setting-label">Hold</span>
+            <div class="seg small grow" id="holds" role="radiogroup" aria-label="Hold time"></div>
+          </div>
         </div>
-        <div class="setting">
-          <label class="check"><input type="checkbox" id="loop"> Loop sequence</label>
+        <div class="mode-section" id="mode-walk" hidden>
+          <div class="setting">
+            <span class="setting-label">Per chord</span>
+            <div class="seg small grow" id="walk-bars" role="radiogroup" aria-label="Bars per chord"></div>
+          </div>
+          <div class="setting">
+            <span class="setting-label">Notes</span>
+            <div class="seg small grow" id="walk-notes" role="radiogroup" aria-label="Notes per bar"></div>
+          </div>
         </div>
         <div class="setting">
           <span class="setting-label">Range</span>
@@ -60,10 +72,6 @@
         <div class="setting">
           <span class="setting-label">Tolerance</span>
           <div class="seg small grow" id="tolerances" role="radiogroup" aria-label="Tolerance"></div>
-        </div>
-        <div class="setting">
-          <span class="setting-label">Hold</span>
-          <div class="seg small grow" id="holds" role="radiogroup" aria-label="Hold time"></div>
         </div>
         <div class="setting">
           <label class="check"><input type="checkbox" id="play-chord"> Play chord</label>
@@ -122,6 +130,7 @@
         </section>
         <div class="score">
           <div class="score-count"><span id="caught">0</span><span class="score-total"> / <span id="total">0</span></span></div>
+          <div class="slot-dots" id="slot-dots" aria-hidden="true"></div>
           <div class="score-meta"><span id="clock">0:00</span> · <span id="accuracy">– ¢ avg</span></div>
         </div>
       </div>
