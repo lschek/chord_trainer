@@ -483,6 +483,14 @@ $('bpm').addEventListener('change', (e) => setBpm(e.target.valueAsNumber));
 holdRepeat($('bpm-down'), () => setBpm(settings.bpm - 1));
 holdRepeat($('bpm-up'), () => setBpm(settings.bpm + 1));
 
+// Meter (shared with the Chord Trainer page)
+$('meter').replaceChildren(...METERS.map((m) => new Option(m.name === 'Off' ? 'No accent' : m.name, m.id)));
+$('meter').value = settings.meter;
+$('meter').addEventListener('change', (e) => {
+  update('meter', e.target.value);
+  metronome?.setAccents(METERS.find((m) => m.id === settings.meter).accents);
+});
+
 $('chord-volume').value = settings.chordVolume;
 $('chord-volume').addEventListener('input', (e) => {
   update('chordVolume', e.target.valueAsNumber);
@@ -517,14 +525,18 @@ $('mic-boost').addEventListener('input', (e) => {
   showBoost();
 });
 
-$('a4').value = settings.a4;
-$('a4').addEventListener('change', (e) => {
-  if (update('a4', e.target.valueAsNumber)) {
+// Typing allows half-hertz steps; − / + change by 1 Hz (hold to repeat).
+function setA4(hz) {
+  if (update('a4', Math.min(480, Math.max(400, Math.round(hz * 2) / 2)))) {
     tuner.setA4(settings.a4);
     accompaniment?.setChord(chordFrequencies());
   }
-  e.target.value = settings.a4;
-});
+  $('a4').value = settings.a4;
+}
+$('a4').value = settings.a4;
+$('a4').addEventListener('change', (e) => setA4(e.target.valueAsNumber));
+holdRepeat($('a4-down'), () => setA4(settings.a4 - 1));
+holdRepeat($('a4-up'), () => setA4(settings.a4 + 1));
 
 // ---------- start ----------
 

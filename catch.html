@@ -13,9 +13,13 @@
       <a href="./">Chord Trainer</a>
       <a href="catch.html" aria-current="page">Catch the Chord</a>
     </nav>
-    <label class="field" title="Tuning reference">A4
-      <input id="a4" type="number" inputmode="decimal" min="400" max="480" step="0.5"> Hz
-    </label>
+    <div class="field" title="Tuning reference">A4
+      <div class="stepper">
+        <button type="button" id="a4-down" aria-label="Lower A4">−</button>
+        <input id="a4" type="number" inputmode="decimal" min="400" max="480" step="0.5" aria-label="A4 in Hz">
+        <button type="button" id="a4-up" aria-label="Raise A4">+</button>
+      </div> Hz
+    </div>
   </header>
 
   <div class="layout">
@@ -71,6 +75,10 @@
           </div>
           <span>BPM</span>
         </div>
+        <label class="setting">
+          <span class="setting-label">Meter</span>
+          <select id="meter" class="grow"></select>
+        </label>
         <div class="setting">
           <label class="check"><input type="checkbox" id="game-sounds"> Game sounds</label>
         </div>

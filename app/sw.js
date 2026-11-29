@@ -1,5 +1,5 @@
 const CACHE_PREFIX = `chord-trainer-install-${self.registration.scope}-`;
-const CACHE = CACHE_PREFIX + 'v3';
+const CACHE = CACHE_PREFIX + 'v4';
 const shell = [
   './', '../style.css', './pwa.css', './manifest.webmanifest',
   './icons/touch.png', './icons/icon-192.png', './icons/icon-512.png',
