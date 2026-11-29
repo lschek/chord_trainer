@@ -44,8 +44,8 @@ is caught, the next chord moves up.
 The settings box has two games, each with its own settings:
 
 - **Catch all** (default): a chord stays until every note is caught (with **Hold**).
-- **Walk**: each chord lasts **1, 2 or 4 bars** at the metronome's tempo and meter, then
-  the next one comes. You walk in a chosen rhythm (**1 or 2 notes per bar, or every
+- **Walk**: each chord lasts one bar at the metronome's tempo and meter, then the next
+  one comes. You walk in a chosen rhythm (**1 or 2 notes per bar, or every
   beat**). Each expected note is a dot at the top right and is rated by the note that
   *starts* near it: green = chord tone in tune, orange = out of tune, red = not in the
   chord, grey = missed. A note held through several dots only counts once; playing the

@@ -68,17 +68,17 @@ let judge = null;         // Walk: rates the notes of the current chord (walk.js
 
 // Two games:
 // - Catch all (default): a chord stays until every note in the range is caught.
-// - Walk: each chord lasts a number of bars at the metronome's tempo and meter, then the
-//   next one comes. The player walks in a chosen rhythm (1 or 2 notes per bar, or every
+// - Walk: each chord lasts one bar at the metronome's tempo and meter, then the next one
+//   comes. The player walks in a chosen rhythm (1 or 2 notes per bar, or every
 //   beat); each expected note is rated (on time, chord tone, in tune), see walk.js.
 const timed = () => settings.catchMode === 'walk';
 function beatsPerBar() {
   const beats = METERS.find((m) => m.id === settings.meter).accents.length;
   return beats > 1 ? beats : 4; // meter "Off" counts as 4/4
 }
-const beatsPerChord = () => settings.walkBars * beatsPerBar();
+const beatsPerChord = () => beatsPerBar(); // one bar per chord
 const chordDuration = () => beatsPerChord() * 60000 / settings.bpm;
-const slotsPerChord = () => settings.walkBars * (settings.walkNotes || beatsPerBar());
+const slotsPerChord = () => settings.walkNotes || beatsPerBar();
 
 function createJudge() {
   const slotMs = chordDuration() / slotsPerChord();
@@ -824,7 +824,6 @@ function walkSetting(id, key, items) {
     onPick: (v) => { update(key, Number(v)); refresh(); if (running()) stopGame(); restart(); },
   });
 }
-walkSetting('walk-bars', 'walkBars', [{ label: '1 bar', value: '1' }, { label: '2 bars', value: '2' }, { label: '4 bars', value: '4' }]);
 walkSetting('walk-notes', 'walkNotes', [{ label: '1 per bar', value: '1' }, { label: '2 per bar', value: '2' }, { label: 'Every beat', value: '0' }]);
 
 const refreshHolds = choiceGroup($('holds'), HOLD_TIMES.map((ms) => ({ label: `${ms / 1000} s`, value: String(ms) })), {

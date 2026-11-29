@@ -30,7 +30,6 @@ const SCHEMA = {
   catchGameSounds: { default: true, valid: (v) => typeof v === 'boolean' },
   catchMetronome: { default: false, valid: (v) => typeof v === 'boolean' },
   catchMode:   { default: 'all', valid: (v) => v === 'all' || v === 'walk' },
-  walkBars:    { default: 1, valid: (v) => [1, 2, 4].includes(v) },     // bars per chord
   walkNotes:   { default: 2, valid: (v) => [1, 2, 0].includes(v) },     // notes per bar, 0 = every beat
   catchRepeats: { default: 1, valid: (v) => [1, 2, 3, 4, 0].includes(v) }, // passes, 0 = endless
   catchSequence: {   // chords to practise back to back: [{ root, type }]
