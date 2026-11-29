@@ -31,16 +31,15 @@ headphones** when they play, so the microphone hears only your bass.
 | **Metronome** | Tempo 30–300 BPM (hold − / + to change faster), meter (2/4 … 7/8 or off) and volume. Beat 1 is accented; the dots show the current beat. In x/8 meters the BPM counts eighth notes. |
 | A4 (top right) | Tuning reference for the tuner and the sound (default 440 Hz). |
 
-**Catch the Chord** (in the menu at the top, `catch.html`) is a game mode: every chord tone
-in every octave of the chosen range (E1–G2, E1–D3 or E1–G4) is a target. Hold a note
-steadily in tune (±5, ±10 or ±15 ¢) for the hold time (0.25–2 s) to catch it; sliding
-through a note does not count. Each target shows where you landed. **Play chord** (off by default)
-sounds the current chord while you play; **Game sounds** (on by default) are the chimes
-for caught notes.
-The large note at the top shows what you are playing right now. Add chords to the
-**Chord sequence** (repeats allowed) to practise them back to back: a strip at the top of
-the board shows the whole sequence, the next chord is shown dimmed below the current one,
-and once every note is caught it moves up while the chord after it slides in.
+**Catch the Chord** (in the menu at the top, `catch.html`) is a game mode. Build a list
+under **Chords to practise** (pick a chord with the usual buttons, then **+ Add**; repeats
+allowed) and press **Start game**. Every chord tone in every octave of the chosen range
+(E1–G2, E1–D3 or E1–G4) is a target: hold it steadily in tune (±5, ±10 or ±15 ¢) for the
+hold time (0.25–2 s) to catch it; sliding through a note does not count. Each target shows
+where you landed, the big tuner shows what you are playing now. When every note of a chord
+is caught, the next chord moves up. **Game settings** also switch the chord sound and a
+metronome (both off by default, each with its own volume, only sounding while the game
+runs) and the game sounds (on by default).
 
 All settings are remembered in the browser.
 

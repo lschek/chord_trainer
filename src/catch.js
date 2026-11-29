@@ -3,11 +3,12 @@
 
 import { buildChord, pretty, midiToFreq, voicing, findChordTone, defaultName, octaveFor } from './chords.js';
 import { settings, update } from './settings.js';
-import { $, choiceGroup, setPressed } from './ui.js';
+import { $, choiceGroup, holdRepeat, setPressed } from './ui.js';
 import { createChordPicker } from './picker.js';
 import { Microphone } from './microphone.js';
 import { Tuner } from './tuner.js';
 import { Accompaniment } from './accompaniment.js';
+import { Metronome, METERS } from './metronome.js';
 import { CatchGame, RANGES, TOLERANCES, HOLD_TIMES, catchTargets } from './catch-game.js';
 
 const ANALYSIS_INTERVAL_MS = 30;
@@ -20,6 +21,7 @@ const simulateHz = Number(new URLSearchParams(location.search).get('simulate')) 
 let ctx = null;
 let mic = null;
 let accompaniment = null;
+let metronome = null;
 let timer = null;
 
 // One AudioContext for the microphone, the chord and the game sounds. Browsers only
@@ -28,9 +30,11 @@ function startAudio() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
     mic = new Microphone(ctx, { boostDb: settings.micBoost, simulateHz });
-    mic.onEnded = () => { stopMic(); setMicStatus('The microphone was disconnected.'); };
+    mic.onEnded = () => { stopGame(); setMicStatus('The microphone was disconnected.'); };
     accompaniment = new Accompaniment(ctx, { volume: settings.chordVolume });
     accompaniment.setChord(chordFrequencies());
+    const accents = METERS.find((m) => m.id === settings.meter).accents;
+    metronome = new Metronome(ctx, { bpm: settings.bpm, accents, volume: settings.clickVolume });
   }
   if (ctx.state !== 'running') ctx.resume();
 }
@@ -76,7 +80,7 @@ function startChord() {
   renderNow(null);
   accompaniment?.setChord(chordFrequencies()); // the chord sound follows the current chord
   renderSequence();
-  setFeedback(micRunning() ? 'Play a chord tone and hold it in tune.' : 'Start the microphone to play.');
+  setFeedback(running() ? 'Play a chord tone and hold it in tune.' : 'Press Start game to play.');
 }
 
 function chordDone(now) {
@@ -137,11 +141,11 @@ $('seq-clear').addEventListener('click', () => setSequence([]));
 $('new-round').addEventListener('click', restart);
 
 function renderSequence() {
-  $('seq-add').textContent = `+ Add ${symbol(pickerChord())}`;
+  $('seq-add').textContent = `+ Add ${symbol(pickerChord())} to the list`;
   $('seq-clear').classList.toggle('unused', !sequence().length); // keeps its space
   $('seq-hint').textContent = sequence().length
     ? `${sequence().length} chord${sequence().length > 1 ? 's' : ''}, played in order`
-    : 'Empty: playing the chord selected above.';
+    : `Empty: the game uses the chord selected below (${symbol(pickerChord())}).`;
   $('seq-list').replaceChildren(...sequence().map((spec, i) => {
     const li = document.createElement('li');
     li.className = 'chip';
@@ -297,7 +301,7 @@ function renderNow(note) {
     needle.className = 'tuner-needle';
     noteEl.textContent = '–';
     noteEl.className = 'now-note idle';
-    centsEl.textContent = micRunning() ? 'listening…' : '';
+    centsEl.textContent = running() ? 'listening…' : '';
     centsEl.className = 'now-cents';
     return;
   }
@@ -397,50 +401,87 @@ function fanfare() {
   chord.tones.forEach((tone, i) => blip(midiToFreq(72 + root + tone.semis, settings.a4), t + i * 0.1, 0.35));
 }
 
-// ---------- microphone ----------
+// ---------- game start / stop ----------
+//
+// Start game opens the microphone and, if ticked, starts the chord sound and the
+// metronome; Stop game stops all of them.
 
-const micRunning = () => mic?.running ?? false;
+const running = () => mic?.running ?? false;
 const setMicStatus = (text) => { $('mic-status').textContent = text; };
+const gameButton = $('game-btn');
 
-async function startMic() {
+function showGameState() {
+  setPressed(gameButton, running());
+  gameButton.textContent = running() ? 'Stop game' : 'Start game';
+}
+
+async function startGame() {
   startAudio();
-  if (settings.catchPlayChord) accompaniment.start();
-  $('mic-btn').disabled = true;
+  gameButton.disabled = true;
   try {
     await mic.start();
     tuner.reset();
     timer = setInterval(analyse, ANALYSIS_INTERVAL_MS);
+    if (settings.catchPlayChord) accompaniment.start();
+    if (settings.catchMetronome) metronome.start();
     setMicStatus(`Listening on: ${mic.label}`);
     if (!game.done) setFeedback('Play a chord tone and hold it in tune.');
   } catch (err) {
     setMicStatus(`Microphone unavailable: ${err.message}`);
   } finally {
-    $('mic-btn').disabled = false;
-    setPressed($('mic-btn'), micRunning());
+    gameButton.disabled = false;
+    showGameState();
   }
 }
 
-function stopMic() {
+function stopGame() {
   clearInterval(timer);
   mic?.stop();
+  accompaniment?.stop();
+  metronome?.stop();
   setLive(null);
   renderNow(null);
   $('mic-level').value = 0;
-  setPressed($('mic-btn'), false);
-  if (!game.done) setFeedback('Start the microphone to play.');
+  showGameState();
+  if (!game.done) setFeedback('Press Start game to play.');
 }
 
-$('mic-btn').addEventListener('click', () => (micRunning() ? stopMic() : startMic()));
+gameButton.addEventListener('click', () => (running() ? stopGame() : startGame()));
 
 // ---------- settings ----------
 
 $('play-chord').checked = settings.catchPlayChord;
+// The chord and the metronome only sound while the game runs.
 $('play-chord').addEventListener('change', (e) => {
   update('catchPlayChord', e.target.checked);
-  startAudio();
+  if (!running()) return;
   if (e.target.checked) accompaniment.start();
   else accompaniment.stop();
 });
+
+$('play-metro').checked = settings.catchMetronome;
+$('play-metro').addEventListener('change', (e) => {
+  update('catchMetronome', e.target.checked);
+  if (!running()) return;
+  if (e.target.checked) metronome.start();
+  else metronome.stop();
+});
+
+$('click-volume').value = settings.clickVolume;
+$('click-volume').addEventListener('input', (e) => {
+  update('clickVolume', e.target.valueAsNumber);
+  metronome?.setVolume(settings.clickVolume);
+});
+
+function setBpm(bpm) {
+  update('bpm', Math.min(300, Math.max(30, Math.round(bpm)))); // ignored if not a number
+  $('bpm').value = settings.bpm;
+  if (metronome) metronome.bpm = settings.bpm;
+}
+$('bpm').value = settings.bpm;
+$('bpm').addEventListener('change', (e) => setBpm(e.target.valueAsNumber));
+holdRepeat($('bpm-down'), () => setBpm(settings.bpm - 1));
+holdRepeat($('bpm-up'), () => setBpm(settings.bpm + 1));
 
 $('chord-volume').value = settings.chordVolume;
 $('chord-volume').addEventListener('input', (e) => {

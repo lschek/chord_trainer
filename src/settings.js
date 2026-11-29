@@ -28,6 +28,7 @@ const SCHEMA = {
   catchHold:   { default: 500,  valid: (v) => HOLD_TIMES.includes(v) },   // ms
   catchPlayChord: { default: false, valid: (v) => typeof v === 'boolean' },
   catchGameSounds: { default: true, valid: (v) => typeof v === 'boolean' },
+  catchMetronome: { default: false, valid: (v) => typeof v === 'boolean' },
   catchSequence: {   // chords to practise back to back: [{ root, type }]
     default: [],
     valid: (v) => Array.isArray(v) && v.length <= 50 && v.every((c) =>

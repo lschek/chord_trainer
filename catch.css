@@ -1,42 +1,35 @@
 /* catch.css — "Catch the Chord" page; builds on style.css (colours, cards, layout). */
 
-.how h2 { margin: 0 0 6px; font-size: 0.95rem; }
-.how p { margin: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
 
-#new-round { justify-self: start; }
+.card h2 { margin: 0; font-size: 0.95rem; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
-.sound { display: grid; gap: 8px; }
-.check { display: flex; align-items: center; gap: 10px; min-height: 32px; font-weight: 500; cursor: pointer; }
-.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--highlight); cursor: pointer; }
+/* ---------- chords to practise: the list, the picker, the add button ---------- */
 
-/* ---------- chord sequence ---------- */
-
-.sequence { display: grid; gap: 10px; }
-.seq-head, .seq-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.seq-head h2 { margin: 0; font-size: 0.95rem; }
-.seq-hint { margin: 0; min-width: 0; color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chords { gap: 10px; }
+.seq-hint { margin: -4px 0 0; color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seq-list {   /* one line (scrolls sideways), so the column and the board keep their height */
   display: flex;
   gap: 6px;
-  height: 46px;      /* a row of chord tags plus room for the scrollbar */
-  align-items: flex-start;
+  height: 40px;
+  align-items: center;
   margin: 0;
-  padding: 2px 0 0;
+  padding: 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
   list-style: none;
 }
-.seq-list .chip { flex: none; }
-#seq-clear.unused { visibility: hidden; }
 .chip {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px 4px 3px 10px;
-  border: 1px solid var(--line);
+  padding: 3px 4px 3px 12px;
+  border: 1px solid var(--chord-line);
   border-radius: 999px;
-  background: var(--bg);
+  background: var(--chord-bg);
+  color: var(--highlight);
   font-weight: 600;
 }
 .chip button {
@@ -50,7 +43,42 @@
   line-height: 1;
 }
 .chip button:hover { background: var(--faint); color: var(--fg); }
+#seq-clear.unused { visibility: hidden; }
 
+.pick { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.add-btn {
+  min-height: 40px;
+  border: 1px dashed var(--chord-line);
+  border-radius: 8px;
+  background: none;
+  color: var(--highlight);
+  font-weight: 600;
+}
+.add-btn:hover { background: var(--chord-bg); }
+
+/* ---------- start button and game settings ---------- */
+
+.game-controls { display: flex; gap: 8px; }
+.start-btn {
+  flex: 1;
+  min-height: 50px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--in-tune);
+  color: #0d1a12;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.start-btn::before { content: "▶  "; }
+.start-btn[aria-pressed="true"] { background: var(--faint); color: var(--fg); }
+.start-btn[aria-pressed="true"]::before { content: "■  "; color: var(--outside); }
+.game-controls .small-btn { min-height: 50px; padding: 0 16px; }
+
+.game-settings { display: grid; gap: 6px; }
+.game-settings h2 { margin-bottom: 4px; }
+.check { display: flex; flex: 0 0 9rem; align-items: center; gap: 10px; min-height: 32px; color: var(--fg); cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--in-tune); cursor: pointer; }
+.game-settings .setting > input[type="range"] { flex: 1 1 0; min-width: 0; }
 
 /* ---------- board ---------- */
 
@@ -160,7 +188,10 @@
    brightens, and the upcoming one grows in from below, fading in through a
    gradient. The board keeps its height, like a conveyor. */
 
-.panels { display: grid; gap: 12px; align-items: start; }
+/* A column of panels at their natural height (never squeezed to fit), so positions do
+   not depend on how many panels exist; what does not fit is clipped below. */
+.panels { display: flex; flex-direction: column; gap: 12px; }
+.panels > .panel { flex: none; }
 
 .panel {
   display: grid;

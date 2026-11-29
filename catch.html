@@ -19,36 +19,29 @@
   </header>
 
   <div class="layout">
-    <section class="card picker" aria-label="Chord selection">
-      <div class="roots" id="roots" role="radiogroup" aria-label="Root"></div>
-      <div class="seg" id="qualities" role="radiogroup" aria-label="Quality"></div>
-      <div class="seg" id="extensions" role="group" aria-label="Extension (none selected = triad)"></div>
+    <section class="card picker chords" aria-labelledby="chords-title">
+      <div class="card-head">
+        <h2 id="chords-title">Chords to practise</h2>
+        <button id="seq-clear" class="small-btn" type="button">Clear</button>
+      </div>
+      <ol id="seq-list" class="seq-list" aria-label="Chords in order"></ol>
+      <p id="seq-hint" class="seq-hint"></p>
+      <div class="pick" aria-label="Choose a chord">
+        <div class="roots" id="roots" role="radiogroup" aria-label="Root"></div>
+        <div class="seg" id="qualities" role="radiogroup" aria-label="Quality"></div>
+        <div class="seg" id="extensions" role="group" aria-label="Extension (none selected = triad)"></div>
+      </div>
+      <button id="seq-add" class="add-btn" type="button">+ Add</button>
     </section>
 
     <div class="tools">
-      <section class="card sequence" aria-labelledby="seq-title">
-        <div class="seq-head">
-          <h2 id="seq-title">Chord sequence</h2>
-          <button id="seq-add" class="small-btn" type="button">+ Add</button>
-        </div>
-        <ol id="seq-list" class="seq-list"></ol>
-        <div class="seq-foot">
-          <p id="seq-hint" class="seq-hint"></p>
-          <button id="seq-clear" class="small-btn" type="button">Clear</button>
-        </div>
-      </section>
+      <div class="game-controls">
+        <button id="game-btn" class="start-btn" type="button" aria-pressed="false">Start game</button>
+        <button id="new-round" class="small-btn" type="button" title="Start the sequence again">Restart</button>
+      </div>
 
-      <section class="card sound" aria-label="Sound">
-        <label class="check"><input type="checkbox" id="play-chord"> Play chord</label>
-        <label class="setting">
-          <span class="setting-label">Volume</span>
-          <input id="chord-volume" type="range" min="0" max="1" step="0.01">
-        </label>
-        <label class="check"><input type="checkbox" id="game-sounds"> Game sounds</label>
-      </section>
-
-      <section class="card tool" aria-labelledby="mic-btn">
-        <button id="mic-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Microphone</button>
+      <section class="card game-settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">Game settings</h2>
         <div class="setting">
           <span class="setting-label">Range</span>
           <div class="seg small grow" id="ranges" role="radiogroup" aria-label="Range"></div>
@@ -62,22 +55,35 @@
           <div class="seg small grow" id="holds" role="radiogroup" aria-label="Hold time"></div>
         </div>
         <div class="setting">
-          <span class="setting-label">Level</span>
+          <label class="check"><input type="checkbox" id="play-chord"> Play chord</label>
+          <input id="chord-volume" type="range" min="0" max="1" step="0.01" aria-label="Chord volume">
+        </div>
+        <div class="setting">
+          <label class="check"><input type="checkbox" id="play-metro"> Metronome</label>
+          <input id="click-volume" type="range" min="0" max="1" step="0.01" aria-label="Metronome volume">
+        </div>
+        <div class="setting">
+          <span class="setting-label">Tempo</span>
+          <div class="stepper">
+            <button type="button" id="bpm-down" aria-label="Slower">−</button>
+            <input id="bpm" type="number" inputmode="numeric" min="30" max="300" step="1" aria-label="Beats per minute">
+            <button type="button" id="bpm-up" aria-label="Faster">+</button>
+          </div>
+          <span>BPM</span>
+        </div>
+        <div class="setting">
+          <label class="check"><input type="checkbox" id="game-sounds"> Game sounds</label>
+        </div>
+        <div class="setting">
+          <span class="setting-label">Mic level</span>
           <meter id="mic-level" min="0" max="60" value="0" aria-label="Input level"></meter>
         </div>
         <label class="setting">
-          <span class="setting-label">Boost</span>
+          <span class="setting-label">Mic boost</span>
           <input id="mic-boost" type="range" min="0" max="24" step="1">
           <output id="mic-boost-value" class="boost-value"></output>
         </label>
-        <button id="new-round" class="small-btn" type="button">New round</button>
         <p id="mic-status" class="status" role="status"></p>
-      </section>
-
-      <section class="card how">
-        <h2>How to play</h2>
-        <p>Catch every chord tone in every octave by holding it steadily in tune. The dot
-          shows where you landed.</p>
       </section>
     </div>
 
