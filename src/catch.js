@@ -11,7 +11,7 @@ import { CatchGame, RANGES, TOLERANCES, HOLD_TIMES, catchTargets } from './catch
 
 const ANALYSIS_INTERVAL_MS = 30;
 const NEXT_CHORD_PAUSE_MS = 700;   // show the completed chord briefly …
-const MOVE_UP_MS = 450;            // … then let the next one move up (see .panel in catch.css)
+const MOVE_UP_MS = 600;            // … then let the next one move up (see .panel in catch.css)
 
 // ?simulate=110 replaces the microphone by an inaudible test tone; simulate(hz) changes it.
 const simulateHz = Number(new URLSearchParams(location.search).get('simulate')) || 0;
@@ -27,8 +27,9 @@ const symbol = ({ root, type }) => { const c = buildChord(root, type); return pr
 // ---------- rounds and the chord sequence ----------
 //
 // With an empty sequence the game plays the chord selected in the picker. Otherwise it
-// plays the sequence in order; the next chord is shown dimmed below the current one,
-// and when every note of the current chord is caught, the next one moves up.
+// plays the sequence in order. The next chord is shown dimmed below the current one;
+// when every note of the current chord is caught, the current chord collapses, the
+// next one moves up and the one after it grows in from below (hidden until then).
 
 let chord = null;
 let game = null;
@@ -65,7 +66,7 @@ function chordDone(now) {
   totals.notes += game.targets.length;
   totals.centsSum += game.accuracy * game.targets.length;
   const isLast = !sequence().length || index === sequence().length - 1;
-  renderSequence(true);
+  renderStrip(true);
   if (isLast) {
     const avg = (totals.centsSum / totals.notes).toFixed(1);
     const time = formatTime(now - totals.start);
@@ -80,6 +81,7 @@ function chordDone(now) {
   nextTimer = setTimeout(() => {
     document.querySelector('.panel.current')?.classList.add('leaving');
     document.querySelector('.panel.next')?.classList.add('promoting');
+    document.querySelector('.panel.upcoming')?.classList.add('revealing');
     nextTimer = setTimeout(() => {
       index++;
       startChord();
@@ -106,13 +108,17 @@ function setSequence(list) {
 $('seq-add').addEventListener('click', () => {
   const wasEmpty = !sequence().length;
   update('catchSequence', [...sequence(), pickerChord()]);
-  if (wasEmpty) restart(); // switch from the picker chord to the sequence
-  else renderSequence();
+  if (wasEmpty) {
+    restart(); // switch from the picker chord to the sequence
+  } else {
+    renderSequence();
+    renderPanels(); // show the new chord as next/upcoming, keeping the current progress
+  }
 });
 $('seq-clear').addEventListener('click', () => setSequence([]));
 $('new-round').addEventListener('click', restart);
 
-function renderSequence(currentDone = false) {
+function renderSequence() {
   $('seq-add').textContent = `+ Add ${symbol(pickerChord())}`;
   $('seq-clear').hidden = !sequence().length;
   $('seq-hint').textContent = sequence().length
@@ -120,7 +126,7 @@ function renderSequence(currentDone = false) {
     : 'Empty: playing the chord selected above.';
   $('seq-list').replaceChildren(...sequence().map((spec, i) => {
     const li = document.createElement('li');
-    li.className = 'chip' + (i < index || (i === index && currentDone) ? ' done' : i === index ? ' current' : '');
+    li.className = 'chip';
     li.append(symbol(spec));
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -130,7 +136,21 @@ function renderSequence(currentDone = false) {
     li.append(remove);
     return li;
   }));
+  renderStrip();
+}
 
+/** One-line overview of the sequence on the board: done ✓, current, upcoming. */
+function renderStrip(currentDone = false) {
+  const seq = sequence();
+  $('strip').hidden = seq.length < 2;
+  $('strip').replaceChildren(...seq.map((spec, i) => {
+    const done = i < index || (i === index && currentDone);
+    const li = document.createElement('li');
+    li.className = done ? 'done' : i === index ? 'current' : '';
+    li.textContent = (done ? '✓ ' : '') + symbol(spec);
+    if (i === index) li.setAttribute('aria-current', 'step');
+    return li;
+  }));
 }
 
 // ---------- board ----------
@@ -142,13 +162,16 @@ function renderPanels() {
   cells = new Map();
   liveMidi = null;
   const panels = [buildPanel(chord, game.targets, 'current')];
+  // The next chord (dimmed) and the one after it (hidden, revealed when moving up).
   const seq = sequence();
-  if (seq.length > 1 && index + 1 < seq.length) {
-    const next = buildChord(seq[index + 1].root, seq[index + 1].type);
-    panels.push(buildPanel(next, catchTargets(next, range().low, range().high), 'next'));
+  for (const [offset, role] of [[1, 'next'], [2, 'upcoming']]) {
+    const spec = seq[index + offset];
+    if (seq.length < 2 || !spec) break;
+    const c = buildChord(spec.root, spec.type);
+    panels.push(buildPanel(c, catchTargets(c, range().low, range().high), role));
   }
-  panels.at(-1).classList.toggle('entering', panels.length > 1);
   $('panels').replaceChildren(...panels);
+  for (const t of game.targets) if (t.caught || t.last !== null) renderCell(t);
   renderScore();
   renderClock(0);
 }
@@ -158,17 +181,17 @@ function buildPanel(panelChord, targets, role) {
   const panel = document.createElement('section');
   panel.className = `panel ${role}`;
   const seq = sequence();
-  const tag = role === 'next' ? 'Next' : seq.length > 1 ? `Chord ${index + 1} of ${seq.length}` : '';
+  const tag = role !== 'current' ? 'Next' : seq.length > 1 ? `Chord ${index + 1} of ${seq.length}` : '';
   const names = panelChord.tones.map((t) => pretty(t.name)).join(' · ');
   panel.innerHTML = `
-    <div class="panel-inner">
+    <div class="panel-inner"><div class="panel-body">
       <div class="panel-head">
         <span class="panel-chord">${pretty(panelChord.root)}${panelChord.type.suffix}</span>
         <span class="panel-sub">${names} · ${range().name}</span>
         <span class="panel-tag">${tag}</span>
       </div>
       <div class="grid"></div>
-    </div>`;
+    </div></div>`;
 
   const octaves = [...new Set(targets.map((t) => t.octave))].sort((a, b) => a - b);
   const grid = panel.querySelector('.grid');

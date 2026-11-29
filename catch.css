@@ -34,8 +34,6 @@
   line-height: 1;
 }
 .chip button:hover { background: var(--faint); color: var(--fg); }
-.chip.done { color: var(--in-tune); border-color: rgba(92, 201, 141, 0.45); }
-.chip.current { border-color: var(--highlight); color: var(--highlight); }
 
 
 /* ---------- board ---------- */
@@ -109,10 +107,35 @@
   transition: width 300ms ease-out;
 }
 
-/* ---------- chord panels: the current chord, the next one below it ----------
-   When a chord is complete it collapses and the next one moves up. */
+/* ---------- sequence overview: done ✓ · current · upcoming ---------- */
 
-.panels { display: grid; gap: 12px; }
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.strip li {
+  padding: 3px 12px;
+  border-radius: 999px;
+  color: var(--muted);
+  opacity: 0.6;
+  transition: color 300ms, background-color 300ms, opacity 300ms;
+}
+.strip li.done { color: var(--in-tune); opacity: 1; }
+.strip li.current { background: var(--highlight); color: var(--on-highlight); opacity: 1; }
+
+/* ---------- chord panels: current, next (dimmed), upcoming (hidden) ----------
+   When the current chord is complete it collapses, the next one moves up and
+   brightens, and the upcoming one grows in from below, fading in through a
+   gradient. The board keeps its height, like a conveyor. */
+
+.panels { display: grid; gap: 12px; align-items: start; }
 
 .panel {
   display: grid;
@@ -120,22 +143,51 @@
   border: 1px solid var(--chord-line);
   border-radius: 12px;
   background: var(--chord-bg);
-  transition: grid-template-rows 450ms ease, opacity 450ms ease, filter 450ms ease,
-              margin 450ms ease, border-color 450ms ease;
+  overflow: hidden; /* a collapsed panel clips its inner padding */
+  /* Gradient fade, shown by moving the mask: top half fully visible, bottom half fading. */
+  mask-image: linear-gradient(to bottom, #000 50%, rgba(0, 0, 0, 0.15) 100%);
+  mask-size: 100% 200%;
+  mask-position: 0 0;
+  transition: grid-template-rows 600ms ease, opacity 600ms ease, filter 600ms ease,
+              margin 600ms ease, border-color 600ms ease, background-color 600ms ease,
+              mask-position 600ms ease;
 }
-.panel-inner { min-height: 0; overflow: hidden; padding: clamp(12px, 1.6vh, 20px) clamp(14px, 1.6vw, 22px); }
+.panel-inner { min-height: 0; overflow: hidden; } /* collapses to 0 (padding lives inside) */
+.panel-body { padding: clamp(10px, 1.4vh, 18px) clamp(14px, 1.6vw, 22px); }
 
-.panel.next { opacity: 0.45; filter: grayscale(0.8); border-color: var(--line); background: none; }
-.panel.next.promoting { opacity: 1; filter: none; border-color: var(--chord-line); background: var(--chord-bg); }
+.panel.next, .panel.upcoming.revealing {
+  grid-template-rows: 1fr;
+  opacity: 0.5;
+  filter: grayscale(0.8);
+  border-color: var(--line);
+  background-color: transparent;
+  mask-position: 0 100%;
+  margin-top: 0;
+}
+.panel.next.promoting {
+  opacity: 1;
+  filter: none;
+  border-color: var(--chord-line);
+  background-color: var(--chord-bg);
+  mask-position: 0 0;
+}
 .panel.leaving { grid-template-rows: 0fr; opacity: 0; margin-bottom: -12px; border-color: transparent; }
-.panel.entering { animation: panel-in 450ms ease; }
-@keyframes panel-in { from { opacity: 0; transform: translateY(12px); } }
+.panel.upcoming {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  filter: grayscale(0.8);
+  border-color: transparent;
+  background-color: transparent;
+  mask-position: 0 100%;
+  margin-top: -12px;
+}
 
 .panel-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: clamp(8px, 1.4vh, 16px); }
-.panel-chord { font-size: clamp(2.4rem, 6vh, 4.2rem); font-weight: 600; line-height: 1; color: var(--highlight); }
+.panel-chord { font-size: clamp(2.2rem, 5.4vh, 4rem); font-weight: 600; line-height: 1; color: var(--highlight); }
 .panel-sub { flex: 1; min-width: 0; color: var(--muted); font-size: clamp(1rem, 1.8vh, 1.25rem); }
 .panel-tag { color: var(--muted); font-size: 0.95rem; white-space: nowrap; }
-.panel.next .panel-chord { color: var(--fg); }
+.panel.next .panel-chord, .panel.upcoming .panel-chord { color: var(--fg); }
+.panel.next.promoting .panel-chord { color: var(--highlight); }
 
 /* ---------- grid: one row per chord tone, one column per octave ---------- */
 
@@ -158,7 +210,7 @@
   grid-template-columns: 3rem minmax(0, 1fr) 4.6rem;
   align-items: center;
   gap: 12px;
-  min-height: clamp(40px, 5vh, 56px);
+  min-height: clamp(38px, 4.6vh, 52px);
   padding: 6px 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
