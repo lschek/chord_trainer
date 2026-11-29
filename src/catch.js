@@ -221,7 +221,11 @@ function buildPanel(panelChord, targets, role) {
       <div class="grid"></div>
     </div></div>`;
 
-  const octaves = [...new Set(targets.map((t) => t.octave))].sort((a, b) => a - b);
+  // Columns come from the range, not the chord, so every chord has the same columns
+  // (and gauge widths); the chord's own octaves are added for spellings like C♭.
+  const { low, high } = range();
+  const rangeOctaves = Array.from({ length: high - low + 1 }, (_, i) => Math.floor((low + i) / 12) - 1);
+  const octaves = [...new Set([...rangeOctaves, ...targets.map((t) => t.octave)])].sort((a, b) => a - b);
   const grid = panel.querySelector('.grid');
   grid.style.setProperty('--cols', octaves.length);
   const nodes = [document.createElement('span')];
