@@ -57,6 +57,17 @@ let game = null;
 let index = 0;            // position in the sequence
 let nextTimer = null;     // pending switch to the next chord
 let totals = null;        // { start, notes, centsSum } over the whole sequence
+let results = [];         // timed mode: { caught, total } per chord played
+let chordEnd = null;      // timed mode: when the current chord's time is up (ms)
+
+// Timed mode ("1 bar", "2 bars", "4 bars"): each chord lasts that many bars at the
+// metronome's tempo and meter, then the next one comes, caught or not; the result per
+// chord is shown at the end. Default ("Catch all"): a chord stays until every note is caught.
+const timed = () => settings.catchBars > 0;
+function chordDuration() {
+  const beats = METERS.find((m) => m.id === settings.meter).accents.length;
+  return settings.catchBars * (beats > 1 ? beats : 4) * 60000 / settings.bpm;
+}
 
 const sequence = () => settings.catchSequence;
 const pickerChord = () => ({ root: settings.root, type: settings.type });
@@ -67,6 +78,8 @@ function restart() {
   clearTimeout(nextTimer);
   index = 0;
   totals = { start: null, notes: 0, centsSum: 0 };
+  results = [];
+  chordEnd = null;
   startChord();
 }
 
@@ -81,9 +94,37 @@ function startChord() {
   accompaniment?.setChord(chordFrequencies()); // the chord sound follows the current chord
   renderSequence();
   setFeedback(running() ? 'Play a chord tone and hold it in tune.' : 'Press Start game to play.');
+  // The metronome's first click is 50 ms after the start (see Metronome.start).
+  if (running() && timed() && chordEnd === null) chordEnd = performance.now() + 50 + chordDuration();
+  document.querySelector('.progress').classList.toggle('timer', timed());
+}
+
+/** Timed mode: the current chord's time is up. */
+function timeUp() {
+  results[index] = { caught: game.caughtCount, total: game.targets.length };
+  const isLast = !sequence().length || index === sequence().length - 1;
+  if (!isLast) {
+    const nextEnd = chordEnd + chordDuration(); // stays on the beat, no drift
+    index++;
+    startChord(); // straight away: the next chord's time is already running
+    chordEnd = nextEnd;
+    return;
+  }
+  const caught = results.reduce((s, r) => s + r.caught, 0);
+  const total = results.reduce((s, r) => s + r.total, 0);
+  renderStrip();
+  stopGame();
+  setFeedback(`Done: ${caught} of ${total} notes caught (${Math.round(100 * caught / total)} %)`,
+    caught === total ? 'done' : 'warn');
+  if (caught === total) fanfare();
 }
 
 function chordDone(now) {
+  if (timed()) { // stay on this chord until its time is up
+    setFeedback('All caught! The next chord comes with the next bar.', 'done');
+    chime(chord.tones[0].pc + 60);
+    return;
+  }
   totals.start ??= game.started;
   totals.notes += game.targets.length;
   totals.centsSum += game.accuracy * game.targets.length;
@@ -165,8 +206,14 @@ function renderSequence() {
 function renderStrip(currentDone = false) {
   const seq = sequence();
   const items = seq.map((spec, i) => {
-    const done = i < index || (i === index && currentDone);
+    const result = results[i];
+    const done = !result && (i < index || (i === index && currentDone));
     const li = document.createElement('li');
+    if (result) { // timed mode: caught / total for each chord played
+      li.className = result.caught === result.total ? 'done' : 'partial';
+      li.textContent = `${symbol(spec)} ${result.caught}/${result.total}`;
+      return li;
+    }
     li.className = done ? 'done' : i === index ? 'current' : '';
     li.textContent = (done ? '✓ ' : '') + symbol(spec);
     if (i === index) li.setAttribute('aria-current', 'step');
@@ -299,7 +346,9 @@ function renderScore() {
   const caught = game.caughtCount;
   $('caught').textContent = caught;
   $('total').textContent = game.targets.length;
-  document.querySelector('.progress').style.setProperty('--done', caught / game.targets.length);
+  if (!(timed() && running())) {
+    document.querySelector('.progress').style.setProperty('--done', caught / game.targets.length);
+  }
   const acc = game.accuracy;
   $('accuracy').textContent = acc === null ? '– ¢ avg' : `${acc.toFixed(1)} ¢ avg`;
 }
@@ -354,6 +403,14 @@ function analyse() {
   const result = game.update(freq != null ? note : null, now);
   setLive(result.target?.midi ?? null);
   renderClock(now);
+  if (timed() && chordEnd !== null) {
+    const left = chordEnd - now;
+    document.querySelector('.progress').style.setProperty('--done', 1 - Math.max(0, left) / chordDuration());
+    if (left <= 0) {
+      timeUp();
+      return;
+    }
+  }
 
   if (game.done && result.event !== 'caught') return; // keep the result on screen
   const name = result.target && `${pretty(result.target.tone.name)}${result.target.octave}`;
@@ -468,6 +525,7 @@ async function startGame() {
   if (!ok) return;
   playing = true;
   tuner.reset();
+  if (timed()) restart(); // a fresh run, the first chord's time starts now
   if (settings.catchPlayChord) accompaniment.start();
   if (settings.catchMetronome) metronome.start();
   if (!game.done) setFeedback('Play a chord tone and hold it in tune.');
@@ -476,6 +534,7 @@ async function startGame() {
 
 function stopGame() {
   playing = false;
+  chordEnd = null;
   closeMic();
   accompaniment?.stop();
   metronome?.stop();
@@ -549,6 +608,13 @@ $('game-sounds').addEventListener('change', (e) => update('catchGameSounds', e.t
 const refreshRanges = choiceGroup($('ranges'), RANGES.map((r) => ({ label: r.name, value: r.id })), {
   isSelected: (v) => v === settings.catchRange,
   onPick: (v) => { update('catchRange', v); refreshRanges(); restart(); },
+});
+
+const MODES = [{ label: 'Catch all', value: '0' }, { label: '1 bar', value: '1' },
+  { label: '2 bars', value: '2' }, { label: '4 bars', value: '4' }];
+const refreshModes = choiceGroup($('modes'), MODES, {
+  isSelected: (v) => Number(v) === settings.catchBars,
+  onPick: (v) => { update('catchBars', Number(v)); refreshModes(); if (running()) stopGame(); restart(); },
 });
 
 const refreshHolds = choiceGroup($('holds'), HOLD_TIMES.map((ms) => ({ label: `${ms / 1000} s`, value: String(ms) })), {

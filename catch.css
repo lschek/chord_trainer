@@ -154,8 +154,10 @@
 .score-meta { min-width: 9em; margin-top: 4px; color: var(--muted); white-space: nowrap; }
 
 .progress { height: 5px; border-radius: 3px; background: var(--faint); overflow: hidden; }
+.progress.timer span { background: var(--highlight); transition: none; }
 .progress span {
   display: block;
+  will-change: width;
   height: 100%;
   width: calc(var(--done, 0) * 100%);
   background: var(--in-tune);
@@ -187,6 +189,7 @@
 }
 .strip li.done { color: var(--in-tune); opacity: 1; }
 .strip li.current { background: var(--highlight); color: var(--on-highlight); opacity: 1; }
+.strip li.partial { color: var(--off); opacity: 1; }
 .strip li.preview { padding: 2px 11px; border: 1px dashed var(--muted); opacity: 0.7; }
 
 /* ---------- chord panels: current, next (dimmed), upcoming (hidden) ----------
