@@ -34,6 +34,9 @@ headphones** when they play, so the microphone hears only your bass.
 **Catch the Chord** (link at the top right, `catch.html`) is a game mode: every chord tone
 in every octave of the chosen range (E1–G2, E1–D3 or E1–G4) is a target. Hold a note in
 tune (±5, ±10 or ±15 ¢) for a moment to catch it; each target shows where you landed.
+The large note at the top shows what you are playing right now. Add chords to the
+**Chord sequence** (repeats allowed) to practise them back to back: once every note of a
+chord is caught, the next one comes up.
 
 All settings are remembered in the browser.
 

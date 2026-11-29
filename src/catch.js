@@ -1,6 +1,7 @@
-// catch.js — the "Catch the Chord" page: wires picker, microphone, tuner and game board.
+// catch.js — the "Catch the Chord" page: wires picker, chord sequence, microphone,
+// tuner and game board.
 
-import { buildChord, pretty, midiToFreq } from './chords.js';
+import { buildChord, pretty, midiToFreq, findChordTone, defaultName, octaveFor } from './chords.js';
 import { settings, update } from './settings.js';
 import { $, choiceGroup, setPressed } from './ui.js';
 import { createChordPicker } from './picker.js';
@@ -9,60 +10,148 @@ import { Tuner } from './tuner.js';
 import { CatchGame, RANGES, TOLERANCES } from './catch-game.js';
 
 const ANALYSIS_INTERVAL_MS = 30;
+const NEXT_CHORD_DELAY_MS = 1500;
 
 // ?simulate=110 replaces the microphone by an inaudible test tone; simulate(hz) changes it.
 const simulateHz = Number(new URLSearchParams(location.search).get('simulate')) || 0;
 
 let ctx = null;
 let mic = null;
-let game = null;
-let chord = null;
 let timer = null;
-let cells = new Map(); // midi -> cell element
-let liveMidi = null;
 
 const tuner = new Tuner({ a4: settings.a4, offset: settings.micOffset });
 const range = () => RANGES.find((r) => r.id === settings.catchRange);
+const symbol = ({ root, type }) => { const c = buildChord(root, type); return pretty(c.root) + c.type.suffix; };
 
-// ---------- chord and round ----------
+// ---------- rounds and the chord sequence ----------
+//
+// With an empty sequence the game plays the chord selected in the picker. Otherwise it
+// plays the sequence in order; when every note of a chord is caught, the next one
+// comes up after a short pause.
+
+let chord = null;
+let game = null;
+let index = 0;            // position in the sequence
+let nextTimer = null;     // pending switch to the next chord
+let totals = null;        // { start, notes, centsSum } over the whole sequence
+
+const sequence = () => settings.catchSequence;
+const pickerChord = () => ({ root: settings.root, type: settings.type });
+const currentSpec = () => (sequence().length ? sequence()[index] : pickerChord());
+
+/** Start again from the first chord. */
+function restart() {
+  clearTimeout(nextTimer);
+  index = 0;
+  totals = { start: null, notes: 0, centsSum: 0 };
+  startChord();
+}
+
+function startChord() {
+  const spec = currentSpec();
+  chord = buildChord(spec.root, spec.type);
+  const { low, high } = range();
+  game = new CatchGame(chord, { low, high, tolerance: settings.catchTolerance });
+  tuner.reset();
+  renderBoard();
+  renderSequence();
+  setFeedback(micRunning() ? 'Play a chord tone and hold it in tune.' : 'Start the microphone to play.');
+}
+
+function chordDone(now) {
+  totals.start ??= game.started;
+  totals.notes += game.targets.length;
+  totals.centsSum += game.accuracy * game.targets.length;
+  const isLast = !sequence().length || index === sequence().length - 1;
+  renderSequence(true);
+  if (isLast) {
+    const avg = (totals.centsSum / totals.notes).toFixed(1);
+    const time = formatTime(now - totals.start);
+    setFeedback(sequence().length > 1
+      ? `Sequence complete: ${sequence().length} chords, ${totals.notes} notes in ${time} · ${avg} ¢ average`
+      : `All ${game.targets.length} caught in ${time} · ${avg} ¢ average`, 'done');
+    fanfare();
+    return;
+  }
+  setFeedback(`All caught! Next: ${symbol(sequence()[index + 1])}`, 'done');
+  chime(chord.tones[0].pc + 60);
+  nextTimer = setTimeout(() => {
+    index++;
+    startChord();
+  }, NEXT_CHORD_DELAY_MS);
+}
 
 const showPicker = createChordPicker(
   { roots: $('roots'), qualities: $('qualities'), extensions: $('extensions') },
   (root, type) => {
     update('root', root);
     update('type', type);
-    newRound();
+    showPicker(root, type);
+    if (!sequence().length) restart(); // the picker chord is the one being played
+    renderSequence();
   },
 );
 
-function newRound() {
-  chord = buildChord(settings.root, settings.type);
-  showPicker(settings.root, settings.type);
-  const { low, high } = range();
-  game = new CatchGame(chord, { low, high, tolerance: settings.catchTolerance });
-  renderBoard();
-  setFeedback(micRunning() ? 'Play a chord tone and hold it in tune.' : 'Start the microphone to play.');
+function setSequence(list) {
+  update('catchSequence', list);
+  restart();
 }
 
-$('new-round').addEventListener('click', newRound);
+$('seq-add').addEventListener('click', () => {
+  const wasEmpty = !sequence().length;
+  update('catchSequence', [...sequence(), pickerChord()]);
+  if (wasEmpty) restart(); // switch from the picker chord to the sequence
+  else renderSequence();
+});
+$('seq-clear').addEventListener('click', () => setSequence([]));
+$('new-round').addEventListener('click', restart);
+
+function renderSequence(currentDone = false) {
+  $('seq-add').textContent = `+ Add ${symbol(pickerChord())}`;
+  $('seq-clear').hidden = !sequence().length;
+  $('seq-hint').textContent = sequence().length
+    ? `${sequence().length} chord${sequence().length > 1 ? 's' : ''}, played in order`
+    : 'Empty: playing the chord selected above.';
+  $('seq-list').replaceChildren(...sequence().map((spec, i) => {
+    const li = document.createElement('li');
+    li.className = 'chip' + (i < index || (i === index && currentDone) ? ' done' : i === index ? ' current' : '');
+    li.append(symbol(spec));
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', `Remove ${symbol(spec)}`);
+    remove.addEventListener('click', () => setSequence(sequence().filter((_, j) => j !== i)));
+    li.append(remove);
+    return li;
+  }));
+
+  const seq = sequence();
+  $('board-seq').innerHTML = seq.length > 1
+    ? `Chord <strong>${index + 1}</strong> of ${seq.length}` +
+      (index + 1 < seq.length ? ` · next: <strong>${symbol(seq[index + 1])}</strong>` : ' · last chord')
+    : '';
+}
 
 // ---------- board ----------
 
+let cells = new Map(); // midi -> cell element
+let liveMidi = null;
+
 function renderBoard() {
-  const r = range();
   $('chord-symbol').textContent = pretty(chord.root) + chord.type.suffix;
   const names = chord.tones.map((t) => pretty(t.name));
   $('board-sub').textContent =
-    `Catch every ${names.slice(0, -1).join(', ')} and ${names.at(-1)} from ${r.name.replace('–', ' to ')}`;
+    `Catch every ${names.slice(0, -1).join(', ')} and ${names.at(-1)} from ${range().name.replace('–', ' to ')}`;
 
   const octaves = [...new Set(game.targets.map((t) => t.octave))].sort((a, b) => a - b);
-  const grid = $('grid');
-  grid.style.setProperty('--cols', octaves.length);
+  $('grid').style.setProperty('--cols', octaves.length);
   cells = new Map();
   liveMidi = null;
 
   const nodes = [document.createElement('span')];
-  for (const o of octaves) nodes.push(Object.assign(document.createElement('span'), { className: 'col-head', textContent: `Octave ${o}` }));
+  for (const o of octaves) {
+    nodes.push(Object.assign(document.createElement('span'), { className: 'col-head', textContent: `Octave ${o}` }));
+  }
   for (const tone of chord.tones) {
     const label = document.createElement('div');
     label.className = 'tone-label';
@@ -73,8 +162,9 @@ function renderBoard() {
       nodes.push(target ? createCell(target) : Object.assign(document.createElement('div'), { className: 'cell empty' }));
     }
   }
-  grid.replaceChildren(...nodes);
+  $('grid').replaceChildren(...nodes);
   renderScore();
+  renderClock(0);
 }
 
 function createCell(target) {
@@ -93,6 +183,11 @@ function createCell(target) {
 }
 
 const formatCents = (c) => `${c > 0.5 ? '+' : c < -0.5 ? '−' : '±'}${Math.abs(Math.round(c))} ¢`;
+
+function formatTime(ms) {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
 
 function renderCell(target, hold = 0) {
   const cell = cells.get(target.midi);
@@ -124,9 +219,28 @@ function renderScore() {
 }
 
 function renderClock(now) {
-  const ms = game.started === null ? 0 : (game.finished ?? now) - game.started;
-  const s = Math.floor(ms / 1000);
-  $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('clock').textContent = formatTime(game.started === null ? 0 : (game.finished ?? now) - game.started);
+}
+
+/** The note heard right now, whether or not it is a target. */
+function renderNow(note) {
+  const noteEl = $('now-note');
+  const centsEl = $('now-cents');
+  if (!note) {
+    noteEl.textContent = '–';
+    noteEl.className = 'now-note idle';
+    centsEl.textContent = micRunning() ? 'listening…' : '';
+    centsEl.className = 'now-cents';
+    return;
+  }
+  const pc = ((note.midi % 12) + 12) % 12;
+  const tone = findChordTone(chord, pc);
+  const name = tone ? tone.name : defaultName(pc, chord.root);
+  const kind = !tone ? 'bad' : Math.abs(note.cents) <= game.tolerance ? 'good' : 'warn';
+  noteEl.innerHTML = `${pretty(name)}<sub>${octaveFor(note.midi, name)}</sub>`;
+  noteEl.className = `now-note ${kind}`;
+  centsEl.textContent = formatCents(note.cents);
+  centsEl.className = `now-cents ${kind}`;
 }
 
 function setFeedback(text, kind = '') {
@@ -142,12 +256,13 @@ function analyse() {
   const { freq, level } = mic.read();
   $('mic-level').value = Math.max(0, 60 + 20 * Math.log10(level));
   const note = tuner.update(freq, now);
+  renderNow(note);
   const result = game.update(note, now);
   setLive(result.target?.midi ?? null);
   renderClock(now);
 
-  const name = result.target && `${pretty(result.target.tone.name)}${result.target.octave}`;
   if (game.done && result.event !== 'caught') return; // keep the result on screen
+  const name = result.target && `${pretty(result.target.tone.name)}${result.target.octave}`;
   switch (result.event) {
     case 'silence':
       setFeedback('Play a chord tone and hold it in tune.');
@@ -160,7 +275,7 @@ function analyse() {
       break;
     case 'landing':
       renderCell(result.target);
-      if (result.target.caught) setFeedback(`${name} is already caught`, '');
+      if (result.target.caught) setFeedback(`${name} is already caught`);
       else setFeedback(`${name} ${formatCents(result.target.last)} · ${result.target.last > 0 ? 'too sharp' : 'too flat'}`, 'warn');
       break;
     case 'holding':
@@ -172,8 +287,7 @@ function analyse() {
       cells.get(result.target.midi)?.classList.add('just-caught');
       renderScore();
       if (game.done) {
-        setFeedback(`All ${game.targets.length} caught in ${$('clock').textContent} · ${game.accuracy.toFixed(1)} ¢ average`, 'done');
-        fanfare();
+        chordDone(now);
       } else {
         setFeedback(`Caught ${name}!`, 'good');
         chime(result.target.midi);
@@ -205,7 +319,8 @@ function chime(midi) {
 
 function fanfare() {
   const t = ctx.currentTime;
-  chord.tones.forEach((tone, i) => blip(midiToFreq(72 + tone.semis + (chord.tones[0].pc), settings.a4), t + i * 0.1, 0.35));
+  const root = chord.tones[0].pc;
+  chord.tones.forEach((tone, i) => blip(midiToFreq(72 + root + tone.semis, settings.a4), t + i * 0.1, 0.35));
 }
 
 // ---------- microphone ----------
@@ -226,7 +341,7 @@ async function startMic() {
     tuner.reset();
     timer = setInterval(analyse, ANALYSIS_INTERVAL_MS);
     setMicStatus(`Listening on: ${mic.label}`);
-    setFeedback('Play a chord tone and hold it in tune.');
+    if (!game.done) setFeedback('Play a chord tone and hold it in tune.');
   } catch (err) {
     setMicStatus(`Microphone unavailable: ${err.message}`);
   } finally {
@@ -239,6 +354,7 @@ function stopMic() {
   clearInterval(timer);
   mic?.stop();
   setLive(null);
+  renderNow(null);
   $('mic-level').value = 0;
   setPressed($('mic-btn'), false);
   if (!game.done) setFeedback('Start the microphone to play.');
@@ -250,12 +366,12 @@ $('mic-btn').addEventListener('click', () => (micRunning() ? stopMic() : startMi
 
 const refreshRanges = choiceGroup($('ranges'), RANGES.map((r) => ({ label: r.name, value: r.id })), {
   isSelected: (v) => v === settings.catchRange,
-  onPick: (v) => { update('catchRange', v); refreshRanges(); newRound(); },
+  onPick: (v) => { update('catchRange', v); refreshRanges(); restart(); },
 });
 
 const refreshTolerances = choiceGroup($('tolerances'), TOLERANCES.map((t) => ({ label: `±${t} ¢`, value: String(t) })), {
   isSelected: (v) => Number(v) === settings.catchTolerance,
-  onPick: (v) => { update('catchTolerance', Number(v)); refreshTolerances(); newRound(); },
+  onPick: (v) => { update('catchTolerance', Number(v)); refreshTolerances(); restart(); },
 });
 
 function showBoost() {
@@ -276,6 +392,7 @@ $('a4').addEventListener('change', (e) => {
 
 // ---------- start ----------
 
+showPicker(settings.root, settings.type);
 showBoost();
-newRound();
+restart();
 if (simulateHz) window.simulate = (hz) => mic?.simulate(hz);

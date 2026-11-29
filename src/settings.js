@@ -25,6 +25,11 @@ const SCHEMA = {
   refNote:     { default: 'A',   valid: (v) => ROOTS.includes(v) },     // for calibration
   catchRange:  { default: 'mid', valid: (v) => RANGES.some((r) => r.id === v) },
   catchTolerance: { default: 10, valid: (v) => TOLERANCES.includes(v) },  // cents
+  catchSequence: {   // chords to practise back to back: [{ root, type }]
+    default: [],
+    valid: (v) => Array.isArray(v) && v.length <= 50 && v.every((c) =>
+      ROOTS.includes(c?.root) && CHORD_TYPES.some((t) => t.id === c.type)),
+  },
 };
 
 function read(key) {

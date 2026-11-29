@@ -23,6 +23,18 @@
     </section>
 
     <div class="tools">
+      <section class="card sequence" aria-labelledby="seq-title">
+        <div class="seq-head">
+          <h2 id="seq-title">Chord sequence</h2>
+          <button id="seq-add" class="small-btn" type="button">+ Add</button>
+        </div>
+        <ol id="seq-list" class="seq-list"></ol>
+        <div class="seq-foot">
+          <p id="seq-hint" class="seq-hint"></p>
+          <button id="seq-clear" class="small-btn" type="button">Clear</button>
+        </div>
+      </section>
+
       <section class="card tool" aria-labelledby="mic-btn">
         <button id="mic-btn" class="toggle" type="button" aria-pressed="false"><span class="dot"></span>Microphone</button>
         <div class="setting">
@@ -49,15 +61,22 @@
       <section class="card how">
         <h2>How to play</h2>
         <p>Every chord tone in every octave of the range is a target. Play one and hold it
-          in tune for a moment to catch it. The dot shows where you landed.</p>
+          in tune for a moment to catch it. The dot shows where you landed. Add chords to
+          the sequence to practise them back to back: when every note is caught, the next
+          chord comes up.</p>
       </section>
     </div>
 
     <main class="board" aria-label="Catch board">
       <div class="board-head">
-        <div>
+        <div class="board-title">
           <div id="chord-symbol" class="board-chord"></div>
           <div id="board-sub" class="board-sub"></div>
+          <div id="board-seq" class="board-seq"></div>
+        </div>
+        <div class="now" aria-label="Current note">
+          <div id="now-note" class="now-note idle">–</div>
+          <div id="now-cents" class="now-cents"></div>
         </div>
         <div class="score">
           <div class="score-count"><span id="caught">0</span><span class="score-total"> / <span id="total">0</span></span></div>

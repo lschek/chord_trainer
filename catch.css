@@ -9,6 +9,39 @@
 
 #new-round { justify-self: start; }
 
+/* ---------- chord sequence ---------- */
+
+.sequence { display: grid; gap: 10px; }
+.seq-head, .seq-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seq-head h2 { margin: 0; font-size: 0.95rem; }
+.seq-hint { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.seq-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.seq-list:empty { display: none; }
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  font-weight: 600;
+}
+.chip button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  line-height: 1;
+}
+.chip button:hover { background: var(--faint); color: var(--fg); }
+.chip.done { color: var(--in-tune); border-color: rgba(92, 201, 141, 0.45); }
+.chip.current { border-color: var(--highlight); color: var(--highlight); }
+
+
 /* ---------- board ---------- */
 
 .board {
@@ -34,6 +67,8 @@
 }
 
 .board-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.board-title { flex: 1 1 0; min-width: 0; }
+.score { flex: 1 1 0; }
 .board-chord {
   font-size: clamp(2.6rem, 7cqi, 5.5rem);
   font-weight: 600;
@@ -41,6 +76,18 @@
   color: var(--highlight);
 }
 .board-sub { margin-top: 8px; color: var(--muted); }
+.board-seq { margin-top: 4px; color: var(--muted); font-size: 0.9rem; }
+.board-seq strong { color: var(--fg); font-weight: 600; }
+
+/* Current note, as heard right now */
+.now { flex: 0 0 auto; min-width: 7ch; text-align: center; font-variant-numeric: tabular-nums; }
+.now-note { font-size: clamp(2.6rem, 7cqi, 5.5rem); font-weight: 600; line-height: 1; }
+.now-note sub { font-size: 0.45em; font-weight: 500; color: var(--muted); vertical-align: baseline; }
+.now-note.idle { color: var(--faint); }
+.now-note.good, .now-cents.good { color: var(--in-tune); }
+.now-note.warn, .now-cents.warn { color: var(--off); }
+.now-note.bad, .now-cents.bad { color: var(--outside); }
+.now-cents { min-height: 1.3em; margin-top: 6px; color: var(--muted); }
 
 .score { text-align: right; font-variant-numeric: tabular-nums; }
 .score-count { font-size: clamp(2rem, 5cqi, 3.5rem); font-weight: 600; line-height: 1; }
