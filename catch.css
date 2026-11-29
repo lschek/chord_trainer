@@ -58,31 +58,25 @@
 }
 
 /* Header: note heard now | feedback | score */
-.board-head { display: flex; align-items: center; gap: 20px; }
+.board-head { display: flex; align-items: center; gap: clamp(16px, 3cqi, 36px); }
 
-.now {
-  flex: 0 0 clamp(240px, 30cqi, 380px);
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "note cents" "gauge gauge";
-  align-items: end;
-  gap: 4px 14px;
-  font-variant-numeric: tabular-nums;
-}
-.now-note { grid-area: note; min-width: 2.6ch; font-size: clamp(2.4rem, 6vh, 4rem); font-weight: 600; line-height: 1; }
-.now-gauge { grid-area: gauge; height: 22px; }
-.now-gauge::before { height: 6px; }
-.now-gauge .gauge-dot { width: 16px; height: 16px; }
+.now { flex: 0 0 auto; min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.now-note { font-size: clamp(2.6rem, 7vh, 4.6rem); font-weight: 600; line-height: 1; }
+
+/* The trainer's tuner, with the zone set to the game's tolerance */
+.now-tuner { flex: 1 1 0; min-width: 0; }
+.now-tuner .tuner-scale { height: clamp(2.4rem, 5.5vh, 3.6rem); }
+.now-tuner .tuner-zone { left: calc(50% - var(--tol) * 1%); width: calc(var(--tol) * 2%); }
+.now-tuner .tuner-needle.wrong { background: var(--outside); }
+.now-tuner .feedback { margin-top: 6px; }
 .now-note sub { font-size: 0.45em; font-weight: 500; color: var(--muted); vertical-align: baseline; }
 .now-note.idle { color: var(--faint); }
 .now-note.good, .now-cents.good { color: var(--in-tune); }
 .now-note.warn, .now-cents.warn { color: var(--off); }
 .now-note.bad, .now-cents.bad { color: var(--outside); }
-.now-cents { grid-area: cents; min-height: 1.3em; padding-bottom: 4px; color: var(--muted); font-size: 1.1rem; }
+.now-cents { min-height: 1.3em; margin-top: 4px; color: var(--muted); font-size: 1.1rem; }
 
 .feedback {
-  flex: 1 1 0;
-  min-width: 0;
   min-height: 1.4em;
   text-align: center;
   font-size: clamp(1.05rem, 2.3cqi, 1.5rem);
@@ -209,9 +203,7 @@
   background: var(--off);
   visibility: hidden;
 }
-.cell.landed .gauge-dot, .gauge.landed .gauge-dot { visibility: visible; }
-.now-gauge.good .gauge-dot { background: var(--in-tune); }
-.now-gauge.bad .gauge-dot { background: var(--outside); }
+.cell.landed .gauge-dot { visibility: visible; }
 
 /* Hold progress along the bottom edge */
 .cell-hold {
@@ -241,7 +233,7 @@
 
 @media (max-width: 799px) {
   .board-head { flex-wrap: wrap; }
-  .feedback { order: 3; flex-basis: 100%; }
+  .now-tuner { order: 3; flex-basis: 100%; }
   .grid { grid-template-columns: 2.4rem repeat(var(--cols, 3), minmax(0, 1fr)); gap: 6px; }
   .cell { grid-template-columns: 1fr; gap: 2px; padding: 5px 6px 7px; }
   .cell-cents { text-align: left; font-size: 0.75rem; }

@@ -250,10 +250,10 @@ function renderClock(now) {
 function renderNow(note) {
   const noteEl = $('now-note');
   const centsEl = $('now-cents');
-  const gauge = $('now-gauge');
-  gauge.style.setProperty('--tol', settings.catchTolerance);
+  const needle = $('needle');
+  $('tuner-zone').style.setProperty('--tol', settings.catchTolerance);
   if (!note) {
-    gauge.className = 'gauge now-gauge';
+    needle.className = 'tuner-needle';
     noteEl.textContent = '–';
     noteEl.className = 'now-note idle';
     centsEl.textContent = micRunning() ? 'listening…' : '';
@@ -268,8 +268,8 @@ function renderNow(note) {
   noteEl.className = `now-note ${kind}`;
   centsEl.textContent = formatCents(note.cents);
   centsEl.className = `now-cents ${kind}`;
-  gauge.className = `gauge now-gauge landed ${kind}`;
-  gauge.style.setProperty('--x', Math.max(-50, Math.min(50, note.cents)));
+  needle.style.left = `${50 + Math.max(-50, Math.min(50, note.cents))}%`;
+  needle.className = 'tuner-needle visible' + (kind === 'good' ? ' in-tune' : kind === 'bad' ? ' wrong' : '');
 }
 
 function setFeedback(text, kind = '') {

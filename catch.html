@@ -79,11 +79,17 @@
         <div class="now" aria-label="Current note">
           <div id="now-note" class="now-note idle">–</div>
           <div id="now-cents" class="now-cents"></div>
-          <div id="now-gauge" class="gauge now-gauge" aria-hidden="true">
-            <span class="gauge-zone"></span><span class="gauge-center"></span><span class="gauge-dot"></span>
-          </div>
         </div>
-        <div id="feedback" class="feedback" aria-live="polite"></div>
+        <section class="now-tuner" aria-label="Intonation">
+          <!-- the same tuner as on the Chord Trainer page (styles in style.css) -->
+          <div class="tuner-scale">
+            <div class="tuner-zone" id="tuner-zone"></div>
+            <div class="tuner-center"></div>
+            <div class="tuner-needle" id="needle"></div>
+          </div>
+          <div class="tuner-labels"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
+          <div id="feedback" class="feedback" aria-live="polite"></div>
+        </section>
         <div class="score">
           <div class="score-count"><span id="caught">0</span><span class="score-total"> / <span id="total">0</span></span></div>
           <div class="score-meta"><span id="clock">0:00</span> · <span id="accuracy">– ¢ avg</span></div>
