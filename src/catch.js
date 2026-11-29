@@ -1,12 +1,13 @@
 // catch.js — the "Catch the Chord" page: wires picker, chord sequence, microphone,
 // tuner and game board.
 
-import { buildChord, pretty, midiToFreq, findChordTone, defaultName, octaveFor } from './chords.js';
+import { buildChord, pretty, midiToFreq, voicing, findChordTone, defaultName, octaveFor } from './chords.js';
 import { settings, update } from './settings.js';
 import { $, choiceGroup, setPressed } from './ui.js';
 import { createChordPicker } from './picker.js';
 import { Microphone } from './microphone.js';
 import { Tuner } from './tuner.js';
+import { Accompaniment } from './accompaniment.js';
 import { CatchGame, RANGES, TOLERANCES, HOLD_TIMES, catchTargets } from './catch-game.js';
 
 const ANALYSIS_INTERVAL_MS = 30;
@@ -18,7 +19,23 @@ const simulateHz = Number(new URLSearchParams(location.search).get('simulate')) 
 
 let ctx = null;
 let mic = null;
+let accompaniment = null;
 let timer = null;
+
+// One AudioContext for the microphone, the chord and the game sounds. Browsers only
+// let audio start from a user action, so it is created by the first click that needs it.
+function startAudio() {
+  if (!ctx) {
+    ctx = new AudioContext({ latencyHint: 'interactive' });
+    mic = new Microphone(ctx, { boostDb: settings.micBoost, simulateHz });
+    mic.onEnded = () => { stopMic(); setMicStatus('The microphone was disconnected.'); };
+    accompaniment = new Accompaniment(ctx, { volume: settings.chordVolume });
+    accompaniment.setChord(chordFrequencies());
+  }
+  if (ctx.state !== 'running') ctx.resume();
+}
+
+const chordFrequencies = () => voicing(chord).map((m) => midiToFreq(m, settings.a4));
 
 const tuner = new Tuner({ a4: settings.a4, offset: settings.micOffset });
 const range = () => RANGES.find((r) => r.id === settings.catchRange);
@@ -57,6 +74,7 @@ function startChord() {
   tuner.reset();
   renderPanels();
   renderNow(null);
+  accompaniment?.setChord(chordFrequencies()); // the chord sound follows the current chord
   renderSequence();
   setFeedback(micRunning() ? 'Play a chord tone and hold it in tune.' : 'Start the microphone to play.');
 }
@@ -366,12 +384,14 @@ function blip(freq, when, length = 0.18, peak = 0.12) {
 // Short two-note chime on the caught pitch class, two octaves up so it stays out of
 // the bass range the microphone listens to.
 function chime(midi) {
+  if (!settings.catchGameSounds) return;
   const t = ctx.currentTime;
   blip(midiToFreq(midi + 24, settings.a4), t);
   blip(midiToFreq(midi + 31, settings.a4), t + 0.08);
 }
 
 function fanfare() {
+  if (!settings.catchGameSounds) return;
   const t = ctx.currentTime;
   const root = chord.tones[0].pc;
   chord.tones.forEach((tone, i) => blip(midiToFreq(72 + root + tone.semis, settings.a4), t + i * 0.1, 0.35));
@@ -383,12 +403,8 @@ const micRunning = () => mic?.running ?? false;
 const setMicStatus = (text) => { $('mic-status').textContent = text; };
 
 async function startMic() {
-  if (!ctx) {
-    ctx = new AudioContext({ latencyHint: 'interactive' });
-    mic = new Microphone(ctx, { boostDb: settings.micBoost, simulateHz });
-    mic.onEnded = () => { stopMic(); setMicStatus('The microphone was disconnected.'); };
-  }
-  if (ctx.state !== 'running') ctx.resume();
+  startAudio();
+  if (settings.catchPlayChord) accompaniment.start();
   $('mic-btn').disabled = true;
   try {
     await mic.start();
@@ -418,6 +434,23 @@ $('mic-btn').addEventListener('click', () => (micRunning() ? stopMic() : startMi
 
 // ---------- settings ----------
 
+$('play-chord').checked = settings.catchPlayChord;
+$('play-chord').addEventListener('change', (e) => {
+  update('catchPlayChord', e.target.checked);
+  startAudio();
+  if (e.target.checked) accompaniment.start();
+  else accompaniment.stop();
+});
+
+$('chord-volume').value = settings.chordVolume;
+$('chord-volume').addEventListener('input', (e) => {
+  update('chordVolume', e.target.valueAsNumber);
+  accompaniment?.setVolume(settings.chordVolume);
+});
+
+$('game-sounds').checked = settings.catchGameSounds;
+$('game-sounds').addEventListener('change', (e) => update('catchGameSounds', e.target.checked));
+
 const refreshRanges = choiceGroup($('ranges'), RANGES.map((r) => ({ label: r.name, value: r.id })), {
   isSelected: (v) => v === settings.catchRange,
   onPick: (v) => { update('catchRange', v); refreshRanges(); restart(); },
@@ -445,7 +478,10 @@ $('mic-boost').addEventListener('input', (e) => {
 
 $('a4').value = settings.a4;
 $('a4').addEventListener('change', (e) => {
-  if (update('a4', e.target.valueAsNumber)) tuner.setA4(settings.a4);
+  if (update('a4', e.target.valueAsNumber)) {
+    tuner.setA4(settings.a4);
+    accompaniment?.setChord(chordFrequencies());
+  }
   e.target.value = settings.a4;
 });
 

@@ -5,6 +5,10 @@
 
 #new-round { justify-self: start; }
 
+.sound { display: grid; gap: 8px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 32px; font-weight: 500; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--highlight); cursor: pointer; }
+
 /* ---------- chord sequence ---------- */
 
 .sequence { display: grid; gap: 10px; }
