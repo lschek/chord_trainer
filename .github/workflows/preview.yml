@@ -1,0 +1,20 @@
+# Pushes to this branch rebuild the Pages site (main + this branch under /preview/).
+# The deployment itself runs from main (.github/workflows/pages.yml there), because
+# GitHub Pages only accepts deployments from the default branch.
+
+name: Update preview
+
+on:
+  push:
+    branches: [catch-game]
+
+permissions:
+  actions: write
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
