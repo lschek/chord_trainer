@@ -107,7 +107,8 @@ function restart() {
   if (running() && timed()) stopGame(); // a running walk cannot change underneath
   index = 0;
   pass = 1;
-  run = { passes: [{ good: 0, total: 0 }], chords: [], good: 0, off: 0, wrong: 0, miss: 0, cents: [] };
+  // passes: [{ good, total, chords: [{ chord, slots: [{ result, midi, cents }] }] }]
+  run = { passes: [{ good: 0, total: 0, chords: [] }], chords: [], good: 0, off: 0, wrong: 0, miss: 0, cents: [] };
   countInEnd = null;
   showSummary(false);
   totals = { start: null, notes: 0, centsSum: 0 };
@@ -150,6 +151,7 @@ function timeUp() {
     if (slot.result === 'good' || slot.result === 'off') run.cents.push(slot.cents);
   }
   p.good += judge.good; p.total += slotsPerChord();
+  p.chords.push({ chord, slots: judge.slots.map(({ result, midi, cents }) => ({ result, midi, cents })) });
   c.good += judge.good; c.total += slotsPerChord();
 
   const next = after(index);
@@ -165,7 +167,7 @@ function timeUp() {
   if (passDone) { // the sequence starts again
     lastPass = Math.round(100 * p.good / p.total);
     pass++;
-    run.passes.push({ good: 0, total: 0 });
+    run.passes.push({ good: 0, total: 0, chords: [] });
   }
   const nextEnd = chordEnd + chordDuration(); // stays on the beat, no drift
   index = next;
@@ -564,6 +566,16 @@ function renderDots(now = performance.now()) {
 
 // ---------- Walk: summary after a run ----------
 
+/** A played note for the summary: name with octave, and cents unless it was a wrong note. */
+function slotText(c, { result, midi, cents }) {
+  if (result === 'miss') return '–';
+  const pc = ((midi % 12) + 12) % 12;
+  const tone = findChordTone(c, pc);
+  const name = tone ? tone.name : defaultName(pc, c.root);
+  const label = `${pretty(name)}<sub>${octaveFor(midi, name)}</sub>`;
+  return result === 'wrong' ? label : `${label} <small>${formatCents(cents)}</small>`;
+}
+
 const RATINGS = [ // [minimum %, title, stars]
   [95, 'Excellent walking!', 5], [85, 'Great walking', 4], [70, 'Good walking', 3],
   [50, 'Getting there', 2], [0, 'Keep practising', 1],
@@ -588,12 +600,29 @@ function showSummary(show) {
   $('sum-wrong').textContent = run.wrong;
   $('sum-miss').textContent = run.miss;
 
+  // Per pass: every chord with the notes played on its dots.
   $('sum-passes').replaceChildren(...run.passes.map((p, i) => {
-    const share = p.total ? p.good / p.total : 0;
-    const bar = document.createElement('div');
-    bar.className = 'pass-bar';
-    bar.innerHTML = `<em>${Math.round(100 * share)} %</em><b style="height:${Math.max(4, share * 60)}px"></b>Pass ${i + 1}`;
-    return bar;
+    const row = document.createElement('div');
+    row.className = 'pass-row';
+    const share = p.total ? Math.round(100 * p.good / p.total) : 0;
+    row.innerHTML = `<div class="pass-label">Pass ${i + 1}<em>${share} %</em></div>`;
+    const chords = document.createElement('div');
+    chords.className = 'pass-chords';
+    for (const { chord: c, slots } of p.chords) {
+      const group = document.createElement('div');
+      group.className = 'pass-chord';
+      group.innerHTML = `<span class="pass-symbol">${pretty(c.root)}${c.type.suffix}</span>`;
+      for (const slot of slots) {
+        const note = document.createElement('span');
+        note.className = `played ${slot.result}`;
+        note.innerHTML = slotText(c, slot);
+        note.title = { good: 'on time, in tune', off: 'out of tune', wrong: 'not in the chord', miss: 'missed' }[slot.result];
+        group.append(note);
+      }
+      chords.append(group);
+    }
+    row.append(chords);
+    return row;
   }));
 
   const shares = run.chords.map((c) => (c ? c.good / c.total : 1));

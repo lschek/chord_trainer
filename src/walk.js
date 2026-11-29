@@ -95,6 +95,7 @@ export class WalkJudge {
     slot.result = !this.isChordTone(note.midi) ? 'wrong'
       : Math.abs(note.cents) <= this.tolerance ? 'good' : 'off';
     slot.cents = note.cents;
+    slot.midi = note.midi;
     return [{ slot, index, result: slot.result, note }];
   }
 }

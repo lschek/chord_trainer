@@ -241,10 +241,27 @@
 .stat.wrong span { color: var(--outside); }
 .summary-row h3 { margin: 0 0 8px; color: var(--muted); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
 .summary-row p { margin: 0; }
-.summary-passes { display: flex; align-items: flex-end; gap: 10px; height: 90px; }
-.pass-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; width: 64px; height: 100%; color: var(--muted); font-size: 0.85rem; }
-.pass-bar b { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--in-tune); }
-.pass-bar em { font-style: normal; color: var(--fg); font-weight: 600; }
+.summary-passes { display: grid; gap: 10px; }
+.pass-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: start; gap: 12px; }
+.pass-label { display: flex; flex-direction: column; color: var(--muted); font-size: 0.9rem; }
+.pass-label em { font-style: normal; font-size: 1.4rem; font-weight: 600; color: var(--fg); }
+.pass-chords { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.pass-chord { display: flex; align-items: center; gap: 6px; }
+.pass-symbol { min-width: 3.5em; font-weight: 600; color: var(--highlight); }
+.played {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.played sub { font-size: 0.7em; vertical-align: baseline; }
+.played small { font-weight: 500; opacity: 0.85; }
+.played.good { border-color: rgba(92, 201, 141, 0.5); color: var(--in-tune); }
+.played.off { border-color: var(--off); color: var(--off); }
+.played.wrong { border-color: var(--outside); color: var(--outside); }
+.played.miss { color: var(--muted); border-style: dashed; }
 .summary-chords { display: flex; flex-wrap: wrap; gap: 8px; }
 .summary-chords span { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
 .summary-chords span.weak { border-color: var(--off); color: var(--off); }
