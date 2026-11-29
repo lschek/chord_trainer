@@ -162,9 +162,12 @@
 
 /* ---------- sequence overview: done ✓ · current · upcoming ---------- */
 
-.strip {
+.strip {   /* one line of fixed height, so the board below never moves */
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  height: 28px;
+  flex: none;
   align-items: center;
   gap: 6px;
   margin: 0;
@@ -280,7 +283,7 @@
 .cell-note sub { font-size: 0.7em; font-weight: 500; vertical-align: baseline; margin-left: 1px; }
 .cell-cents { text-align: right; color: var(--muted); font-size: clamp(0.85rem, 1.7vh, 1.1rem); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* Mini tuner: −50 … +50 cents, tolerance zone in the middle, dot = last landing */
+/* Mini tuner scaled to the tolerance (±3 × tolerance), zone in the middle, dot = last landing */
 .gauge { position: relative; height: 18px; }
 .gauge::before {               /* track */
   content: "";
@@ -291,11 +294,11 @@
   border-radius: 3px;
   background: var(--faint);
 }
-.gauge-zone {
+.gauge-zone {          /* the tolerance: always the middle third (see gaugePosition) */
   position: absolute;
   top: 1px; bottom: 1px;
-  left: calc(50% - var(--tol) * 1%);
-  width: calc(var(--tol) * 2%);
+  left: calc(100% / 3);
+  width: calc(100% / 3);
   border-radius: 3px;
   background: var(--in-tune-zone);
   box-shadow: inset 0 0 0 1px rgba(92, 201, 141, 0.35);

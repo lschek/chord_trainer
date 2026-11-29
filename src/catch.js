@@ -163,8 +163,8 @@ function renderSequence() {
 
 /** One-line overview of the sequence on the board: done ✓, current, upcoming. */
 function renderStrip(currentDone = false) {
-  const seq = sequence();
-  $('strip').hidden = seq.length < 2;
+  // Never empty (it keeps its height): without a list it shows the picker's chord.
+  const seq = sequence().length ? sequence() : [pickerChord()];
   $('strip').replaceChildren(...seq.map((spec, i) => {
     const done = i < index || (i === index && currentDone);
     const li = document.createElement('li');
@@ -258,6 +258,14 @@ function formatTime(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+// The small gauges are scaled to the tolerance rather than to cents: the in-tune
+// window is always the middle third, and the ends are at 3 × the tolerance (beyond
+// that the dot stays at the edge). Returns −50 … +50 (% from the centre).
+const GAUGE_SPAN = 3; // gauge half-width, in tolerances
+function gaugePosition(cents) {
+  return Math.max(-1, Math.min(1, cents / (GAUGE_SPAN * settings.catchTolerance))) * 50;
+}
+
 function renderCell(target, hold = 0) {
   const cell = cells.get(target.midi);
   if (!cell) return;
@@ -265,7 +273,7 @@ function renderCell(target, hold = 0) {
   cell.classList.toggle('landed', shown !== null);
   cell.classList.toggle('caught', target.caught);
   cell.classList.toggle('off', !target.caught && shown !== null && Math.abs(shown) > game.tolerance);
-  cell.style.setProperty('--x', shown === null ? 0 : Math.max(-50, Math.min(50, shown)));
+  cell.style.setProperty('--x', shown === null ? 0 : gaugePosition(shown));
   cell.style.setProperty('--hold', hold);
   cell.querySelector('.cell-cents').textContent =
     shown === null ? '–' : target.caught ? `✓ ${formatCents(shown)}` : formatCents(shown);
@@ -301,7 +309,7 @@ function renderNow(note) {
     needle.className = 'tuner-needle';
     noteEl.textContent = '–';
     noteEl.className = 'now-note idle';
-    centsEl.textContent = running() ? 'listening…' : '';
+    centsEl.textContent = listening() ? 'listening…' : '';
     centsEl.className = 'now-cents';
     return;
   }
@@ -331,6 +339,7 @@ function analyse() {
   $('mic-level').value = Math.max(0, 60 + 20 * Math.log10(level));
   const note = tuner.update(freq, now);
   renderNow(note);
+  if (!playing) return; // mic test: level and tuner only
   // Only fresh readings count for catching: the tuner keeps showing a note briefly
   // after it fades, which must not complete a hold.
   const result = game.update(freq != null ? note : null, now);
@@ -401,52 +410,78 @@ function fanfare() {
   chord.tones.forEach((tone, i) => blip(midiToFreq(72 + root + tone.semis, settings.a4), t + i * 0.1, 0.35));
 }
 
-// ---------- game start / stop ----------
+// ---------- game start / stop, mic test ----------
 //
-// Start game opens the microphone and, if ticked, starts the chord sound and the
-// metronome; Stop game stops all of them.
+// The microphone can run on its own (Test mic: level meter and tuner only) or as part
+// of the game. Start game opens it if needed and, if ticked, starts the chord sound and
+// the metronome; Stop game stops all of them.
 
-const running = () => mic?.running ?? false;
+let playing = false;
+const listening = () => mic?.running ?? false;
+const running = () => playing;
 const setMicStatus = (text) => { $('mic-status').textContent = text; };
 const gameButton = $('game-btn');
 
 function showGameState() {
-  setPressed(gameButton, running());
-  gameButton.textContent = running() ? 'Stop game' : 'Start game';
+  setPressed(gameButton, playing);
+  gameButton.textContent = playing ? 'Stop game' : 'Start game';
+  setPressed($('mic-test'), listening());
+  $('mic-test').disabled = playing;
 }
 
-async function startGame() {
+/** Open the microphone and start reading it. Returns false if that failed. */
+async function openMic() {
+  if (listening()) return true;
   startAudio();
-  gameButton.disabled = true;
   try {
     await mic.start();
     tuner.reset();
     timer = setInterval(analyse, ANALYSIS_INTERVAL_MS);
-    if (settings.catchPlayChord) accompaniment.start();
-    if (settings.catchMetronome) metronome.start();
     setMicStatus(`Listening on: ${mic.label}`);
-    if (!game.done) setFeedback('Play a chord tone and hold it in tune.');
+    return true;
   } catch (err) {
     setMicStatus(`Microphone unavailable: ${err.message}`);
-  } finally {
-    gameButton.disabled = false;
-    showGameState();
+    return false;
   }
 }
 
-function stopGame() {
+function closeMic() {
   clearInterval(timer);
   mic?.stop();
+  renderNow(null);
+  $('mic-level').value = 0;
+}
+
+async function startGame() {
+  gameButton.disabled = true;
+  const ok = await openMic();
+  gameButton.disabled = false;
+  if (!ok) return;
+  playing = true;
+  tuner.reset();
+  if (settings.catchPlayChord) accompaniment.start();
+  if (settings.catchMetronome) metronome.start();
+  if (!game.done) setFeedback('Play a chord tone and hold it in tune.');
+  showGameState();
+}
+
+function stopGame() {
+  playing = false;
+  closeMic();
   accompaniment?.stop();
   metronome?.stop();
   setLive(null);
-  renderNow(null);
-  $('mic-level').value = 0;
   showGameState();
   if (!game.done) setFeedback('Press Start game to play.');
 }
 
-gameButton.addEventListener('click', () => (running() ? stopGame() : startGame()));
+gameButton.addEventListener('click', () => (playing ? stopGame() : startGame()));
+
+$('mic-test').addEventListener('click', async () => {
+  if (listening()) closeMic();
+  else await openMic();
+  showGameState();
+});
 
 // ---------- settings ----------
 

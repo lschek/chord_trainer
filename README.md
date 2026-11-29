@@ -36,7 +36,9 @@ under **Chords to practise** (pick a chord with the usual buttons, then **+ Add*
 allowed) and press **Start game**. Every chord tone in every octave of the chosen range
 (E1–G2, E1–D3 or E1–G4) is a target: hold it steadily in tune (±5, ±10 or ±15 ¢) for the
 hold time (0.25–2 s) to catch it; sliding through a note does not count. Each target shows
-where you landed, the big tuner shows what you are playing now. When every note of a chord
+where you landed on a small gauge scaled to the tolerance (the green window is always the
+middle third), the big tuner shows what you are playing now in cents. **Test mic** checks
+the microphone (level and tuner) without starting the game. When every note of a chord
 is caught, the next chord moves up. **Game settings** also switch the chord sound and a
 metronome (both off by default, each with its own volume, only sounding while the game
 runs) and the game sounds (on by default).
