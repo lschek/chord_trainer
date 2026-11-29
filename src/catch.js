@@ -63,6 +63,7 @@ let lastPass = null;      // Walk with Loop: share of good notes in the last ful
 let pass = 1;             // which time through the sequence (see Repeat)
 let run = null;           // Walk: statistics of the whole run, for the summary
 let countInEnd = null;    // Walk: when the count-in bar ends (ms)
+let countInTimers = [];   // Walk: things that start or stop when the count-in ends
 let chordEnd = null;      // Walk: when the current chord's time is up (ms)
 let judge = null;         // Walk: rates the notes of the current chord (walk.js)
 
@@ -697,7 +698,7 @@ async function startGame() {
   if (timed()) restart(); // a fresh run
   playing = true;
   tuner.reset();
-  if (settings.catchPlayChord) accompaniment.start();
+  if (settings.catchPlayChord && !timed()) accompaniment.start();
   if (timed()) {
     // One bar of clicks to count in (even with the metronome off), then the first chord.
     // The metronome's first click is 50 ms after its start (see Metronome.start).
@@ -705,7 +706,9 @@ async function startGame() {
     countInEnd = performance.now() + 50 + countInMs;
     chordEnd = countInEnd + chordDuration();
     metronome.start();
-    if (!settings.catchMetronome) nextTimer = setTimeout(() => metronome.stop(), 50 + countInMs - 60);
+    if (!settings.catchMetronome) countInTimers.push(setTimeout(() => metronome.stop(), 50 + countInMs - 60));
+    // The chord sound starts with the first chord, not during the count-in.
+    if (settings.catchPlayChord) countInTimers.push(setTimeout(() => accompaniment.start(), 50 + countInMs));
     renderScore();
   } else {
     if (settings.catchMetronome) metronome.start();
@@ -719,6 +722,8 @@ function stopGame() {
   chordEnd = null;
   countInEnd = null;
   clearTimeout(nextTimer);
+  countInTimers.forEach(clearTimeout);
+  countInTimers = [];
   closeMic();
   accompaniment?.stop();
   metronome?.stop();
@@ -742,8 +747,10 @@ $('play-chord').checked = settings.catchPlayChord;
 $('play-chord').addEventListener('change', (e) => {
   update('catchPlayChord', e.target.checked);
   if (!running()) return;
-  if (e.target.checked) accompaniment.start();
-  else accompaniment.stop();
+  if (!e.target.checked) accompaniment.stop();
+  else if (countInEnd && performance.now() < countInEnd) { // wait for the first chord
+    countInTimers.push(setTimeout(() => settings.catchPlayChord && accompaniment.start(), countInEnd - performance.now()));
+  } else accompaniment.start();
 });
 
 $('play-metro').checked = settings.catchMetronome;
