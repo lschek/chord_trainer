@@ -7,10 +7,11 @@ import { $, choiceGroup, setPressed } from './ui.js';
 import { createChordPicker } from './picker.js';
 import { Microphone } from './microphone.js';
 import { Tuner } from './tuner.js';
-import { CatchGame, RANGES, TOLERANCES } from './catch-game.js';
+import { CatchGame, RANGES, TOLERANCES, HOLD_TIMES, catchTargets } from './catch-game.js';
 
 const ANALYSIS_INTERVAL_MS = 30;
-const NEXT_CHORD_DELAY_MS = 1500;
+const NEXT_CHORD_PAUSE_MS = 700;   // show the completed chord briefly …
+const MOVE_UP_MS = 450;            // … then let the next one move up (see .panel in catch.css)
 
 // ?simulate=110 replaces the microphone by an inaudible test tone; simulate(hz) changes it.
 const simulateHz = Number(new URLSearchParams(location.search).get('simulate')) || 0;
@@ -26,8 +27,8 @@ const symbol = ({ root, type }) => { const c = buildChord(root, type); return pr
 // ---------- rounds and the chord sequence ----------
 //
 // With an empty sequence the game plays the chord selected in the picker. Otherwise it
-// plays the sequence in order; when every note of a chord is caught, the next one
-// comes up after a short pause.
+// plays the sequence in order; the next chord is shown dimmed below the current one,
+// and when every note of the current chord is caught, the next one moves up.
 
 let chord = null;
 let game = null;
@@ -51,9 +52,9 @@ function startChord() {
   const spec = currentSpec();
   chord = buildChord(spec.root, spec.type);
   const { low, high } = range();
-  game = new CatchGame(chord, { low, high, tolerance: settings.catchTolerance });
+  game = new CatchGame(chord, { low, high, tolerance: settings.catchTolerance, holdMs: settings.catchHold });
   tuner.reset();
-  renderBoard();
+  renderPanels();
   renderSequence();
   setFeedback(micRunning() ? 'Play a chord tone and hold it in tune.' : 'Start the microphone to play.');
 }
@@ -76,9 +77,13 @@ function chordDone(now) {
   setFeedback(`All caught! Next: ${symbol(sequence()[index + 1])}`, 'done');
   chime(chord.tones[0].pc + 60);
   nextTimer = setTimeout(() => {
-    index++;
-    startChord();
-  }, NEXT_CHORD_DELAY_MS);
+    document.querySelector('.panel.current')?.classList.add('leaving');
+    document.querySelector('.panel.next')?.classList.add('promoting');
+    nextTimer = setTimeout(() => {
+      index++;
+      startChord();
+    }, MOVE_UP_MS);
+  }, NEXT_CHORD_PAUSE_MS);
 }
 
 const showPicker = createChordPicker(
@@ -125,11 +130,6 @@ function renderSequence(currentDone = false) {
     return li;
   }));
 
-  const seq = sequence();
-  $('board-seq').innerHTML = seq.length > 1
-    ? `Chord <strong>${index + 1}</strong> of ${seq.length}` +
-      (index + 1 < seq.length ? ` · next: <strong>${symbol(seq[index + 1])}</strong>` : ' · last chord')
-    : '';
 }
 
 // ---------- board ----------
@@ -137,48 +137,71 @@ function renderSequence(currentDone = false) {
 let cells = new Map(); // midi -> cell element
 let liveMidi = null;
 
-function renderBoard() {
-  $('chord-symbol').textContent = pretty(chord.root) + chord.type.suffix;
-  const names = chord.tones.map((t) => pretty(t.name));
-  $('board-sub').textContent =
-    `Catch every ${names.slice(0, -1).join(', ')} and ${names.at(-1)} from ${range().name.replace('–', ' to ')}`;
-
-  const octaves = [...new Set(game.targets.map((t) => t.octave))].sort((a, b) => a - b);
-  $('grid').style.setProperty('--cols', octaves.length);
+function renderPanels() {
   cells = new Map();
   liveMidi = null;
+  const panels = [buildPanel(chord, game.targets, 'current')];
+  const seq = sequence();
+  if (seq.length > 1 && index + 1 < seq.length) {
+    const next = buildChord(seq[index + 1].root, seq[index + 1].type);
+    panels.push(buildPanel(next, catchTargets(next, range().low, range().high), 'next'));
+  }
+  panels.at(-1).classList.toggle('entering', panels.length > 1);
+  $('panels').replaceChildren(...panels);
+  renderScore();
+  renderClock(0);
+}
 
+/** One chord: its symbol and a grid with a row per chord tone and a column per octave. */
+function buildPanel(panelChord, targets, role) {
+  const panel = document.createElement('section');
+  panel.className = `panel ${role}`;
+  const seq = sequence();
+  const tag = role === 'next' ? 'Next' : seq.length > 1 ? `Chord ${index + 1} of ${seq.length}` : '';
+  const names = panelChord.tones.map((t) => pretty(t.name)).join(' · ');
+  panel.innerHTML = `
+    <div class="panel-inner">
+      <div class="panel-head">
+        <span class="panel-chord">${pretty(panelChord.root)}${panelChord.type.suffix}</span>
+        <span class="panel-sub">${names} · ${range().name}</span>
+        <span class="panel-tag">${tag}</span>
+      </div>
+      <div class="grid"></div>
+    </div>`;
+
+  const octaves = [...new Set(targets.map((t) => t.octave))].sort((a, b) => a - b);
+  const grid = panel.querySelector('.grid');
+  grid.style.setProperty('--cols', octaves.length);
   const nodes = [document.createElement('span')];
   for (const o of octaves) {
     nodes.push(Object.assign(document.createElement('span'), { className: 'col-head', textContent: `Octave ${o}` }));
   }
-  for (const tone of chord.tones) {
+  for (const tone of panelChord.tones) {
     const label = document.createElement('div');
     label.className = 'tone-label';
     label.innerHTML = `<span class="name">${pretty(tone.name)}</span><span class="interval">${tone.label}</span>`;
     nodes.push(label);
     for (const o of octaves) {
-      const target = game.targets.find((t) => t.tone === tone && t.octave === o);
-      nodes.push(target ? createCell(target) : Object.assign(document.createElement('div'), { className: 'cell empty' }));
+      const target = targets.find((t) => t.tone.name === tone.name && t.octave === o);
+      nodes.push(target
+        ? createCell(target, role === 'current')
+        : Object.assign(document.createElement('div'), { className: 'cell empty' }));
     }
   }
-  $('grid').replaceChildren(...nodes);
-  renderScore();
-  renderClock(0);
+  grid.replaceChildren(...nodes);
+  return panel;
 }
 
-function createCell(target) {
+function createCell(target, playable) {
   const cell = document.createElement('div');
   cell.className = 'cell';
-  cell.style.setProperty('--tol', game.tolerance);
+  cell.style.setProperty('--tol', settings.catchTolerance);
   cell.innerHTML = `
-    <div class="cell-top">
-      <span class="cell-note">${pretty(target.tone.name)}<sub>${target.octave}</sub></span>
-      <span class="cell-cents">–</span>
-    </div>
+    <span class="cell-note">${pretty(target.tone.name)}<sub>${target.octave}</sub></span>
     <div class="gauge"><span class="gauge-zone"></span><span class="gauge-center"></span><span class="gauge-dot"></span></div>
+    <span class="cell-cents">–</span>
     <span class="cell-hold"></span>`;
-  cells.set(target.midi, cell);
+  if (playable) cells.set(target.midi, cell);
   return cell;
 }
 
@@ -257,7 +280,9 @@ function analyse() {
   $('mic-level').value = Math.max(0, 60 + 20 * Math.log10(level));
   const note = tuner.update(freq, now);
   renderNow(note);
-  const result = game.update(note, now);
+  // Only fresh readings count for catching: the tuner keeps showing a note briefly
+  // after it fades, which must not complete a hold.
+  const result = game.update(freq != null ? note : null, now);
   setLive(result.target?.midi ?? null);
   renderClock(now);
 
@@ -367,6 +392,11 @@ $('mic-btn').addEventListener('click', () => (micRunning() ? stopMic() : startMi
 const refreshRanges = choiceGroup($('ranges'), RANGES.map((r) => ({ label: r.name, value: r.id })), {
   isSelected: (v) => v === settings.catchRange,
   onPick: (v) => { update('catchRange', v); refreshRanges(); restart(); },
+});
+
+const refreshHolds = choiceGroup($('holds'), HOLD_TIMES.map((ms) => ({ label: `${ms / 1000} s`, value: String(ms) })), {
+  isSelected: (v) => Number(v) === settings.catchHold,
+  onPick: (v) => { update('catchHold', Number(v)); refreshHolds(); restart(); },
 });
 
 const refreshTolerances = choiceGroup($('tolerances'), TOLERANCES.map((t) => ({ label: `±${t} ¢`, value: String(t) })), {

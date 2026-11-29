@@ -49,52 +49,50 @@
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   min-width: 0;
-  padding: clamp(16px, 2.5cqi, 28px);
-  border: 1px solid var(--chord-line);
+  padding: clamp(14px, 2cqi, 24px);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--chord-bg);
+  background: var(--panel);
 }
 
 @media (min-width: 800px) {
-  .board {
-    position: sticky;
-    top: 16px;
-    align-self: start;
-    min-height: calc(100vh - var(--topbar-h) - 32px);
-  }
+  .board { position: sticky; top: 16px; align-self: start; }
 }
 
-.board-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-.board-title { flex: 1 1 0; min-width: 0; }
-.score { flex: 1 1 0; }
-.board-chord {
-  font-size: clamp(2.6rem, 7cqi, 5.5rem);
-  font-weight: 600;
-  line-height: 1;
-  color: var(--highlight);
-}
-.board-sub { margin-top: 8px; color: var(--muted); }
-.board-seq { margin-top: 4px; color: var(--muted); font-size: 0.9rem; }
-.board-seq strong { color: var(--fg); font-weight: 600; }
+/* Header: note heard now | feedback | score */
+.board-head { display: flex; align-items: center; gap: 20px; }
 
-/* Current note, as heard right now */
-.now { flex: 0 0 auto; min-width: 7ch; text-align: center; font-variant-numeric: tabular-nums; }
-.now-note { font-size: clamp(2.6rem, 7cqi, 5.5rem); font-weight: 600; line-height: 1; }
+.now { flex: 0 0 auto; min-width: 5.5ch; text-align: center; font-variant-numeric: tabular-nums; }
+.now-note { font-size: clamp(2.4rem, 6cqi, 4.5rem); font-weight: 600; line-height: 1; }
 .now-note sub { font-size: 0.45em; font-weight: 500; color: var(--muted); vertical-align: baseline; }
 .now-note.idle { color: var(--faint); }
 .now-note.good, .now-cents.good { color: var(--in-tune); }
 .now-note.warn, .now-cents.warn { color: var(--off); }
 .now-note.bad, .now-cents.bad { color: var(--outside); }
-.now-cents { min-height: 1.3em; margin-top: 6px; color: var(--muted); }
+.now-cents { min-height: 1.3em; margin-top: 4px; color: var(--muted); }
 
-.score { text-align: right; font-variant-numeric: tabular-nums; }
-.score-count { font-size: clamp(2rem, 5cqi, 3.5rem); font-weight: 600; line-height: 1; }
+.feedback {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 1.4em;
+  text-align: center;
+  font-size: clamp(1.05rem, 2.3cqi, 1.5rem);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.feedback.good { color: var(--in-tune); }
+.feedback.warn { color: var(--off); }
+.feedback.bad { color: var(--outside); }
+.feedback.done { color: var(--in-tune); font-weight: 600; }
+
+.score { flex: 0 0 auto; text-align: right; font-variant-numeric: tabular-nums; }
+.score-count { font-size: clamp(1.8rem, 4.5cqi, 3rem); font-weight: 600; line-height: 1; }
 .score-total { color: var(--muted); font-weight: 500; }
-.score-meta { margin-top: 6px; color: var(--muted); }
+.score-meta { margin-top: 4px; color: var(--muted); }
 
-.progress { height: 6px; border-radius: 3px; background: var(--faint); overflow: hidden; }
+.progress { height: 5px; border-radius: 3px; background: var(--faint); overflow: hidden; }
 .progress span {
   display: block;
   height: 100%;
@@ -103,37 +101,68 @@
   transition: width 300ms ease-out;
 }
 
+/* ---------- chord panels: the current chord, the next one below it ----------
+   When a chord is complete it collapses and the next one moves up. */
+
+.panels { display: grid; gap: 12px; }
+
+.panel {
+  display: grid;
+  grid-template-rows: 1fr;
+  border: 1px solid var(--chord-line);
+  border-radius: 12px;
+  background: var(--chord-bg);
+  transition: grid-template-rows 450ms ease, opacity 450ms ease, filter 450ms ease,
+              margin 450ms ease, border-color 450ms ease;
+}
+.panel-inner { min-height: 0; overflow: hidden; padding: 12px 14px 14px; }
+
+.panel.next { opacity: 0.45; filter: grayscale(0.8); border-color: var(--line); background: none; }
+.panel.next.promoting { opacity: 1; filter: none; border-color: var(--chord-line); background: var(--chord-bg); }
+.panel.leaving { grid-template-rows: 0fr; opacity: 0; margin-bottom: -12px; border-color: transparent; }
+.panel.entering { animation: panel-in 450ms ease; }
+@keyframes panel-in { from { opacity: 0; transform: translateY(12px); } }
+
+.panel-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+.panel-chord { font-size: clamp(2rem, 5cqi, 3.4rem); font-weight: 600; line-height: 1; color: var(--highlight); }
+.panel-sub { flex: 1; min-width: 0; color: var(--muted); }
+.panel-tag { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.panel.next .panel-chord { color: var(--fg); }
+
 /* ---------- grid: one row per chord tone, one column per octave ---------- */
 
 .grid {
   display: grid;
-  grid-template-columns: 4.5rem repeat(var(--cols, 3), minmax(0, 1fr));
-  gap: 10px 12px;
+  grid-template-columns: 3.6rem repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 6px 10px;
   align-items: center;
 }
-.col-head { color: var(--muted); font-size: 0.85rem; text-align: center; }
+.col-head { color: var(--muted); font-size: 0.8rem; text-align: center; }
 
-.tone-label { display: flex; flex-direction: column; line-height: 1.05; }
-.tone-label .name { font-size: clamp(1.6rem, 3.5cqi, 2.4rem); font-weight: 600; }
-.tone-label .interval { color: var(--muted); font-size: 0.85rem; }
+.tone-label { display: flex; align-items: baseline; gap: 6px; line-height: 1; }
+.tone-label .name { font-size: clamp(1.3rem, 2.6cqi, 1.8rem); font-weight: 600; }
+.tone-label .interval { color: var(--muted); font-size: 0.75rem; }
 
+/* One line per target: note | mini tuner | cents */
 .cell {
   position: relative;
   display: grid;
-  gap: 10px;
-  padding: 10px 12px 12px;
+  grid-template-columns: 2.4rem minmax(0, 1fr) 3.8rem;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 5px 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--bg);
   overflow: hidden;
   transition: border-color 150ms, background-color 150ms;
 }
-.cell.empty { border-style: dashed; background: none; opacity: 0.35; min-height: 64px; }
+.cell.empty { border-style: dashed; background: none; opacity: 0.3; }
 
-.cell-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.cell-note { font-size: 1.15rem; font-weight: 600; color: var(--muted); }
+.cell-note { font-size: 1.05rem; font-weight: 600; color: var(--muted); }
 .cell-note sub { font-size: 0.7em; font-weight: 500; vertical-align: baseline; margin-left: 1px; }
-.cell-cents { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cell-cents { text-align: right; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Mini tuner: −50 … +50 cents, tolerance zone in the middle, dot = last landing */
 .gauge { position: relative; height: 14px; }
@@ -166,8 +195,8 @@
   position: absolute;
   top: 50%;
   left: calc(50% + var(--x, 0) * 1%);
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background: var(--off);
@@ -197,29 +226,14 @@
 .cell.just-caught { animation: catch-pop 450ms ease-out; }
 
 @keyframes catch-pop {
-  0%   { transform: scale(1); box-shadow: 0 0 0 0 rgba(92, 201, 141, 0.6); }
-  40%  { transform: scale(1.05); }
-  100% { transform: scale(1); box-shadow: 0 0 0 14px rgba(92, 201, 141, 0); }
+  0%   { box-shadow: 0 0 0 0 rgba(92, 201, 141, 0.6); }
+  100% { box-shadow: 0 0 0 12px rgba(92, 201, 141, 0); }
 }
-
-/* ---------- feedback line ---------- */
-
-.feedback {
-  margin-top: auto;
-  min-height: 1.4em;
-  text-align: center;
-  font-size: clamp(1.1rem, 2.6cqi, 1.6rem);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.feedback.good { color: var(--in-tune); }
-.feedback.warn { color: var(--off); }
-.feedback.bad { color: var(--outside); }
-.feedback.done { color: var(--in-tune); font-weight: 600; }
 
 @media (max-width: 799px) {
-  .grid { grid-template-columns: 2.8rem repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; }
-  .cell { padding: 8px 8px 10px; }
-  .cell-top { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .cell-cents { font-size: 0.8rem; }
+  .board-head { flex-wrap: wrap; }
+  .feedback { order: 3; flex-basis: 100%; }
+  .grid { grid-template-columns: 2.4rem repeat(var(--cols, 3), minmax(0, 1fr)); gap: 6px; }
+  .cell { grid-template-columns: 1fr; gap: 2px; padding: 5px 6px 7px; }
+  .cell-cents { text-align: left; font-size: 0.75rem; }
 }

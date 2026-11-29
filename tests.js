@@ -304,6 +304,10 @@ section('Catch the Chord');
   check('In tune but too short: still holding', play(40, 4, 1000, 300).event === 'holding');
   const caught = play(40, 4, 2000, 450);
   check('Held in tune long enough: caught, with its cents', caught.event === 'caught' && caught.target.cents === 4);
+  // Sliding through G2 (−9 … +9 ¢ in 0.6 s): always within ±10 ¢, but never steady.
+  for (let t = 0, c = -9; c <= 9; t += 30, c += 0.9) game.update({ midi: 43, cents: c }, 2600 + t);
+  game.update(null, 3600);
+  check('Sliding through a note does not catch it', !game.targets.find((t) => t.midi === 43).caught);
   check('A note outside the chord is wrong', game.update({ midi: 41, cents: 0 }, 3000).event === 'wrong');
   check('A chord tone outside the range is reported', game.update({ midi: 52, cents: 0 }, 3100).event === 'outside');
   let t = 4000;

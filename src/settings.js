@@ -6,7 +6,7 @@
 import { ROOTS, CHORD_TYPES } from './chords.js';
 import { METERS } from './metronome.js';
 import { MAX_OFFSET_CENTS } from './tuner.js';
-import { RANGES, TOLERANCES } from './catch-game.js';
+import { RANGES, TOLERANCES, HOLD_TIMES } from './catch-game.js';
 
 const PREFIX = 'bass-trainer.';
 
@@ -25,6 +25,7 @@ const SCHEMA = {
   refNote:     { default: 'A',   valid: (v) => ROOTS.includes(v) },     // for calibration
   catchRange:  { default: 'mid', valid: (v) => RANGES.some((r) => r.id === v) },
   catchTolerance: { default: 10, valid: (v) => TOLERANCES.includes(v) },  // cents
+  catchHold:   { default: 500,  valid: (v) => HOLD_TIMES.includes(v) },   // ms
   catchSequence: {   // chords to practise back to back: [{ root, type }]
     default: [],
     valid: (v) => Array.isArray(v) && v.length <= 50 && v.every((c) =>
