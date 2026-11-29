@@ -60,6 +60,9 @@ let nextTimer = null;     // pending switch to the next chord
 let totals = null;        // { start, notes, centsSum } over the whole sequence
 let results = [];         // Walk: { good, total } per chord, of the latest pass
 let lastPass = null;      // Walk with Loop: share of good notes in the last full pass
+let pass = 1;             // which time through the sequence (see Repeat)
+let run = null;           // Walk: statistics of the whole run, for the summary
+let countInEnd = null;    // Walk: when the count-in bar ends (ms)
 let chordEnd = null;      // Walk: when the current chord's time is up (ms)
 let judge = null;         // Walk: rates the notes of the current chord (walk.js)
 
@@ -91,15 +94,21 @@ const pickerChord = () => ({ root: settings.root, type: settings.type });
 /** The chords being played: the list, or the picker's chord when the list is empty. */
 const playlist = () => (sequence().length ? sequence() : [pickerChord()]);
 const currentSpec = () => playlist()[index];
-/** Index of the chord after `i`: wraps around with Loop on, null after the last one otherwise. */
+/** Index of the chord after `i`: wraps around while passes remain (Repeat), else null. */
 function after(i) {
-  return i + 1 < playlist().length ? i + 1 : settings.catchLoop ? 0 : null;
+  if (i + 1 < playlist().length) return i + 1;
+  return settings.catchRepeats === 0 || pass < settings.catchRepeats ? 0 : null;
 }
 
 /** Start again from the first chord. */
 function restart() {
   clearTimeout(nextTimer);
+  if (running() && timed()) stopGame(); // a running walk cannot change underneath
   index = 0;
+  pass = 1;
+  run = { passes: [{ good: 0, total: 0 }], chords: [], good: 0, off: 0, wrong: 0, miss: 0, cents: [] };
+  countInEnd = null;
+  showSummary(false);
   totals = { start: null, notes: 0, centsSum: 0 };
   results = [];
   lastPass = null;
@@ -120,10 +129,8 @@ function startChord() {
   renderNow(null);
   accompaniment?.setChord(chordFrequencies()); // the chord sound follows the current chord
   renderSequence();
-  const hint = timed() ? `Walk: one note per dot, ${slotsPerChord()} on this chord.` : 'Play a chord tone and hold it in tune.';
-  setFeedback(running() ? hint : 'Press Start game to play.');
-  // The metronome's first click is 50 ms after the start (see Metronome.start).
-  if (running() && timed() && chordEnd === null) chordEnd = performance.now() + 50 + chordDuration();
+  if (!timed()) setFeedback(running() ? 'Play a chord tone and hold it in tune.' : 'Press Start game to play.');
+  else if (!running()) setFeedback('Press Start game: one bar to count in, then walk.');
   document.querySelector('.progress').classList.toggle('timer', timed());
   document.querySelector('.score').classList.toggle('walk', timed());
   renderDots();
@@ -131,20 +138,34 @@ function startChord() {
 
 /** Timed mode: the current chord's time is up. */
 function timeUp() {
-  results[index] = { good: judge?.good ?? 0, total: slotsPerChord() };
+  judge ??= createJudge();
+  judge.update(Infinity, null, -Infinity); // rate the remaining slots (missed)
+  results[index] = { good: judge.good, total: slotsPerChord() };
+  // Statistics for the summary
+  const p = run.passes[pass - 1];
+  const c = (run.chords[index] ??= { good: 0, total: 0 });
+  for (const slot of judge.slots) {
+    run[slot.result]++;
+    if (slot.result === 'good' || slot.result === 'off') run.cents.push(slot.cents);
+  }
+  p.good += judge.good; p.total += slotsPerChord();
+  c.good += judge.good; c.total += slotsPerChord();
+
   const next = after(index);
   const passDone = next === null || next === 0;
-  const good = results.reduce((s, r) => s + r.good, 0);
-  const total = results.reduce((s, r) => s + r.total, 0);
-  if (passDone && good === total) fanfare();
+  if (passDone && p.good === p.total) fanfare();
   if (next === null) {
     stopGame();
     renderStrip();
-    setFeedback(`Done: ${good} of ${total} notes on time and in tune (${Math.round(100 * good / total)} %)`,
-      good === total ? 'done' : 'warn');
+    setFeedback(`Done: ${run.good} of ${run.good + run.off + run.wrong + run.miss} notes on time and in tune`, 'done');
+    showSummary(true);
     return;
   }
-  if (passDone) lastPass = Math.round(100 * good / total); // Loop: shown in the strip
+  if (passDone) { // the sequence starts again
+    lastPass = Math.round(100 * p.good / p.total);
+    pass++;
+    run.passes.push({ good: 0, total: 0 });
+  }
   const nextEnd = chordEnd + chordDuration(); // stays on the beat, no drift
   index = next;
   startChord(); // straight away: the next chord's time is already running
@@ -167,7 +188,8 @@ function chordDone(now) {
     fanfare();
     return;
   }
-  if (next === 0) { // Loop: the sequence starts again
+  if (next === 0) { // Repeat: the sequence starts again
+    pass++;
     totals = { start: null, notes: 0, centsSum: 0 };
     setFeedback(`Sequence complete! Again from ${symbol(playlist()[0])}`, 'done');
     fanfare();
@@ -261,11 +283,12 @@ function renderStrip(currentDone = false) {
     li.setAttribute('aria-current', 'step');
     items.push(li);
   }
-  if (settings.catchLoop) {
+  if (settings.catchRepeats !== 1) {
     const loop = document.createElement('li');
     loop.className = 'loop';
-    loop.textContent = lastPass === null ? '↻' : `↻ last pass ${lastPass} %`;
-    loop.title = 'Loop: starts again after the last chord';
+    const of = settings.catchRepeats === 0 ? '∞' : settings.catchRepeats;
+    loop.textContent = `↻ ${pass}/${of}` + (lastPass === null ? '' : ` · last pass ${lastPass} %`);
+    loop.title = 'Which time through the sequence';
     items.push(loop);
   }
   $('strip').replaceChildren(...items);
@@ -459,9 +482,15 @@ function analyse() {
   setLive(result.target?.midi ?? null);
   if (timed()) {
     if (chordEnd === null) return;
+    if (now < countInEnd) { // count-in bar: show the beat, rate nothing yet
+      const beatMs = 60000 / settings.bpm;
+      const beat = Math.floor((now - (countInEnd - beatsPerBar() * beatMs)) / beatMs) + 1;
+      setFeedback(`Count-in: ${Array.from({ length: beatsPerBar() }, (_, i) => (i < beat ? i + 1 : '·')).join('  ')}`);
+      return;
+    }
     judge ??= createJudge();
     walkFeedback(judge.update(now, fresh, 20 * Math.log10(Math.max(level, 1e-6))));
-    if (result.target) renderCell(result.target, result.progress ?? 0); // the grid as a map
+    if (result.target) renderCell(result.target); // the grid as a map (no hold bar)
     renderScore(now);
     if (now >= chordEnd) timeUp();
     return;
@@ -531,6 +560,63 @@ function renderDots(now = performance.now()) {
     dot.className = (result ?? '') + (current ? ' now' : '');
   });
 }
+
+// ---------- Walk: summary after a run ----------
+
+const RATINGS = [ // [minimum %, title, stars]
+  [95, 'Excellent walking!', 5], [85, 'Great walking', 4], [70, 'Good walking', 3],
+  [50, 'Getting there', 2], [0, 'Keep practising', 1],
+];
+
+function showSummary(show) {
+  $('summary').hidden = !show;
+  $('panels').hidden = show;
+  if (!show) return;
+  const total = run.good + run.off + run.wrong + run.miss;
+  const pct = total ? Math.round(100 * run.good / total) : 0;
+  const [, title, stars] = RATINGS.find(([min]) => pct >= min);
+  $('sum-score').textContent = `${pct} %`;
+  $('sum-score').className = 'summary-score' + (pct >= 70 ? '' : pct >= 50 ? ' mid' : ' low');
+  $('sum-title').textContent = title;
+  $('sum-stars').textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+  const notes = settings.walkNotes ? `${settings.walkNotes} per bar` : 'every beat';
+  $('sum-sub').textContent = `${run.passes.length} pass${run.passes.length > 1 ? 'es' : ''} · ` +
+    `${total} notes · ${settings.bpm} BPM · ${notes}`;
+  $('sum-good').textContent = run.good;
+  $('sum-off').textContent = run.off;
+  $('sum-wrong').textContent = run.wrong;
+  $('sum-miss').textContent = run.miss;
+
+  $('sum-passes').replaceChildren(...run.passes.map((p, i) => {
+    const share = p.total ? p.good / p.total : 0;
+    const bar = document.createElement('div');
+    bar.className = 'pass-bar';
+    bar.innerHTML = `<em>${Math.round(100 * share)} %</em><b style="height:${Math.max(4, share * 60)}px"></b>Pass ${i + 1}`;
+    return bar;
+  }));
+
+  const shares = run.chords.map((c) => (c ? c.good / c.total : 1));
+  const weakest = Math.min(...shares);
+  $('sum-chords').replaceChildren(...run.chords.map((c, i) => {
+    const chip = document.createElement('span');
+    chip.textContent = `${symbol(playlist()[i])} ${c.good}/${c.total}`;
+    if (shares[i] === weakest && weakest < 1 && run.chords.length > 1) chip.className = 'weak';
+    return chip;
+  }));
+
+  if (!run.cents.length) {
+    $('sum-tuning').textContent = 'No chord tones played.';
+  } else {
+    const mean = run.cents.reduce((a, b) => a + b, 0) / run.cents.length;
+    const spread = run.cents.reduce((a, b) => a + Math.abs(b), 0) / run.cents.length;
+    const tendency = mean > 3 ? `you tend to play sharp (${formatCents(mean)} on average)`
+      : mean < -3 ? `you tend to play flat (${formatCents(mean)} on average)` : 'no tendency to sharp or flat';
+    $('sum-tuning').textContent = `Chord tones were ${spread.toFixed(1)} ¢ off on average; ${tendency}.`;
+  }
+}
+
+$('sum-again').addEventListener('click', () => startGame());
+$('sum-close').addEventListener('click', () => showSummary(false));
 
 // ---------- sounds ----------
 
@@ -608,18 +694,31 @@ async function startGame() {
   const ok = await openMic();
   gameButton.disabled = false;
   if (!ok) return;
+  if (timed()) restart(); // a fresh run
   playing = true;
   tuner.reset();
-  if (timed()) restart(); // a fresh run, the first chord's time starts now
   if (settings.catchPlayChord) accompaniment.start();
-  if (settings.catchMetronome) metronome.start();
-  if (!game.done) setFeedback('Play a chord tone and hold it in tune.');
+  if (timed()) {
+    // One bar of clicks to count in (even with the metronome off), then the first chord.
+    // The metronome's first click is 50 ms after its start (see Metronome.start).
+    const countInMs = beatsPerBar() * 60000 / settings.bpm;
+    countInEnd = performance.now() + 50 + countInMs;
+    chordEnd = countInEnd + chordDuration();
+    metronome.start();
+    if (!settings.catchMetronome) nextTimer = setTimeout(() => metronome.stop(), 50 + countInMs - 60);
+    renderScore();
+  } else {
+    if (settings.catchMetronome) metronome.start();
+    if (!game.done) setFeedback('Play a chord tone and hold it in tune.');
+  }
   showGameState();
 }
 
 function stopGame() {
   playing = false;
   chordEnd = null;
+  countInEnd = null;
+  clearTimeout(nextTimer);
   closeMic();
   accompaniment?.stop();
   metronome?.stop();
@@ -695,10 +794,10 @@ const refreshRanges = choiceGroup($('ranges'), RANGES.map((r) => ({ label: r.nam
   onPick: (v) => { update('catchRange', v); refreshRanges(); restart(); },
 });
 
-$('loop').checked = settings.catchLoop;
-$('loop').addEventListener('change', (e) => {
-  update('catchLoop', e.target.checked);
-  renderPanels(); // the next chord after the last one appears or disappears
+$('repeats').value = String(settings.catchRepeats);
+$('repeats').addEventListener('change', (e) => {
+  update('catchRepeats', Number(e.target.value));
+  renderPanels(); // the chord after the last one appears or disappears
   renderSequence();
 });
 

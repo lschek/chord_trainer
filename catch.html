@@ -26,7 +26,10 @@
     <section class="card picker chords" aria-labelledby="chords-title">
       <div class="card-head">
         <h2 id="chords-title">Chords to practise</h2>
-        <label class="check loop-check" title="Start again after the last chord"><input type="checkbox" id="loop"> Loop</label>
+        <select id="repeats" class="repeats" aria-label="Repeat the sequence" title="How often the sequence is played">
+          <option value="1">Play once</option><option value="2">2×</option><option value="3">3×</option>
+          <option value="4">4×</option><option value="0">Loop ∞</option>
+        </select>
         <button id="seq-clear" class="small-btn" type="button">Clear</button>
       </div>
       <ol id="seq-list" class="seq-list" aria-label="Chords in order"></ol>
@@ -136,6 +139,30 @@
       </div>
       <div class="progress" aria-hidden="true"><span></span></div>
       <div id="panels" class="panels"></div>
+
+      <section id="summary" class="summary" aria-live="polite" hidden>
+        <div class="summary-head">
+          <div id="sum-score" class="summary-score"></div>
+          <div>
+            <div id="sum-title" class="summary-title"></div>
+            <div id="sum-stars" class="summary-stars" aria-hidden="true"></div>
+            <div id="sum-sub" class="summary-sub"></div>
+          </div>
+        </div>
+        <div class="summary-stats">
+          <div class="stat good"><span id="sum-good"></span>on time, in tune</div>
+          <div class="stat off"><span id="sum-off"></span>out of tune</div>
+          <div class="stat wrong"><span id="sum-wrong"></span>not in the chord</div>
+          <div class="stat miss"><span id="sum-miss"></span>missed</div>
+        </div>
+        <div class="summary-row"><h3>Per pass</h3><div id="sum-passes" class="summary-passes"></div></div>
+        <div class="summary-row"><h3>Per chord</h3><div id="sum-chords" class="summary-chords"></div></div>
+        <div class="summary-row"><h3>Intonation</h3><p id="sum-tuning"></p></div>
+        <div class="summary-actions">
+          <button id="sum-again" class="start-btn" type="button">Play again</button>
+          <button id="sum-close" class="small-btn" type="button">Back to the board</button>
+        </div>
+      </section>
     </main>
   </div>
 

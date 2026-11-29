@@ -49,10 +49,11 @@ The settings box has two games, each with its own settings:
   beat**). Each expected note is a dot at the top right and is rated by the note that
   *starts* near it: green = chord tone in tune, orange = out of tune, red = not in the
   chord, grey = missed. A note held through several dots only counts once; playing the
-  same note again counts as a new note. The result is shown per chord ("Em7 2/2") and in
-  total.
+  same note again counts as a new note. Start game first plays one bar to count in. After
+  the run, a summary rates the walk: score and stars, on time / out of tune / wrong /
+  missed, each pass, each chord (the weakest marked) and whether you tend sharp or flat.
 
-**Loop** (next to the chord list) starts the sequence again after the last chord.
+**Repeat** (next to the chord list) plays the sequence once, 2–4 times, or endlessly.
 
 All settings are remembered in the browser.
 

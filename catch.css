@@ -82,7 +82,7 @@
 .mode-section[hidden] { display: none; }
 .mode-hint { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
 
-.loop-check { flex: none; margin-left: auto; font-weight: 500; font-size: 0.9rem; }
+.repeats { margin-left: auto; min-height: 30px; padding: 2px 6px; font-size: 0.9rem; }
 .check { display: flex; flex: 0 0 9rem; align-items: center; gap: 10px; min-height: 32px; color: var(--fg); cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--in-tune); cursor: pointer; }
 .game-settings .setting > input[type="range"] { flex: 1 1 0; min-width: 0; }
@@ -210,6 +210,47 @@
 .strip li.current { background: var(--highlight); color: var(--on-highlight); opacity: 1; }
 .strip li.partial { color: var(--off); opacity: 1; }
 .strip li.loop { padding: 3px 6px; opacity: 1; }
+
+/* ---------- Walk: summary after a run ---------- */
+
+.summary {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: clamp(16px, 2.5cqi, 28px);
+  border: 1px solid var(--chord-line);
+  border-radius: 12px;
+  background: var(--chord-bg);
+}
+.summary[hidden] { display: none; }
+.summary-head { display: flex; align-items: center; gap: 24px; }
+.summary-score { font-size: clamp(3rem, 9vh, 6rem); font-weight: 700; line-height: 1; color: var(--in-tune); font-variant-numeric: tabular-nums; }
+.summary-score.mid { color: var(--off); }
+.summary-score.low { color: var(--outside); }
+.summary-title { font-size: clamp(1.4rem, 3.5vh, 2.2rem); font-weight: 600; }
+.summary-stars { margin-top: 4px; color: var(--off); font-size: 1.4rem; letter-spacing: 3px; }
+.summary-sub { margin-top: 6px; color: var(--muted); }
+.summary-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stat { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 0.9rem; }
+.stat span { display: block; font-size: 1.8rem; font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+.stat.good span { color: var(--in-tune); }
+.stat.off span { color: var(--off); }
+.stat.wrong span { color: var(--outside); }
+.summary-row h3 { margin: 0 0 8px; color: var(--muted); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.summary-row p { margin: 0; }
+.summary-passes { display: flex; align-items: flex-end; gap: 10px; height: 90px; }
+.pass-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; width: 64px; height: 100%; color: var(--muted); font-size: 0.85rem; }
+.pass-bar b { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--in-tune); }
+.pass-bar em { font-style: normal; color: var(--fg); font-weight: 600; }
+.summary-chords { display: flex; flex-wrap: wrap; gap: 8px; }
+.summary-chords span { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
+.summary-chords span.weak { border-color: var(--off); color: var(--off); }
+.summary-actions { display: flex; gap: 10px; }
+.summary-actions .start-btn { flex: 0 0 auto; padding: 0 28px; }
+.summary-actions .small-btn { min-height: 50px; }
 
 /* ---------- chord panels: current, next (dimmed), upcoming (hidden) ----------
    When the current chord is complete it collapses, the next one moves up and
