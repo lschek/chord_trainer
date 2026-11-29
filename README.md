@@ -7,6 +7,9 @@ The website footer has steps for Safari on iPhone and iPad and Chrome on Android
 
 **Open the app: <https://lschek.github.io/chord_trainer/>**
 
+Preview of the `catch-game` branch: <https://lschek.github.io/chord_trainer/preview/>
+(published together with `main` by `.github/workflows/pages.yml`).
+
 A browser app for practising jazz chord tones and intonation on the double bass.
 Pick a chord, play, and the app shows:
 

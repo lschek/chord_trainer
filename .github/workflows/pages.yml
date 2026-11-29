@@ -1,0 +1,52 @@
+# Publishes the site with GitHub Pages ("Source: GitHub Actions" in the repo settings):
+#   main        -> https://lschek.github.io/chord_trainer/
+#   catch-game  -> https://lschek.github.io/chord_trainer/preview/
+# Runs on pushes to main; pushes to catch-game start it through
+# .github/workflows/preview.yml on that branch. No build step: files are copied as is.
+
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      - name: Check out catch-game into /preview
+        uses: actions/checkout@v4
+        with:
+          ref: catch-game
+          path: site/preview
+
+      - name: Remove repository metadata
+        run: rm -rf site/.git site/.github site/preview/.git site/preview/.github
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
