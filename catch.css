@@ -1,9 +1,5 @@
 /* catch.css — "Catch the Chord" page; builds on style.css (colours, cards, layout). */
 
-.crumb { color: var(--muted); text-decoration: none; font-weight: 500; }
-.crumb:hover { color: var(--fg); }
-.crumb-sep { color: var(--line); margin: 0 4px; }
-
 .how h2 { margin: 0 0 6px; font-size: 0.95rem; }
 .how p { margin: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
 
@@ -64,14 +60,25 @@
 /* Header: note heard now | feedback | score */
 .board-head { display: flex; align-items: center; gap: 20px; }
 
-.now { flex: 0 0 auto; min-width: 5.5ch; text-align: center; font-variant-numeric: tabular-nums; }
-.now-note { font-size: clamp(2.4rem, 6cqi, 4.5rem); font-weight: 600; line-height: 1; }
+.now {
+  flex: 0 0 clamp(240px, 30cqi, 380px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "note cents" "gauge gauge";
+  align-items: end;
+  gap: 4px 14px;
+  font-variant-numeric: tabular-nums;
+}
+.now-note { grid-area: note; min-width: 2.6ch; font-size: clamp(2.4rem, 6vh, 4rem); font-weight: 600; line-height: 1; }
+.now-gauge { grid-area: gauge; height: 22px; }
+.now-gauge::before { height: 6px; }
+.now-gauge .gauge-dot { width: 16px; height: 16px; }
 .now-note sub { font-size: 0.45em; font-weight: 500; color: var(--muted); vertical-align: baseline; }
 .now-note.idle { color: var(--faint); }
 .now-note.good, .now-cents.good { color: var(--in-tune); }
 .now-note.warn, .now-cents.warn { color: var(--off); }
 .now-note.bad, .now-cents.bad { color: var(--outside); }
-.now-cents { min-height: 1.3em; margin-top: 4px; color: var(--muted); }
+.now-cents { grid-area: cents; min-height: 1.3em; padding-bottom: 4px; color: var(--muted); font-size: 1.1rem; }
 
 .feedback {
   flex: 1 1 0;
@@ -115,7 +122,7 @@
   transition: grid-template-rows 450ms ease, opacity 450ms ease, filter 450ms ease,
               margin 450ms ease, border-color 450ms ease;
 }
-.panel-inner { min-height: 0; overflow: hidden; padding: 12px 14px 14px; }
+.panel-inner { min-height: 0; overflow: hidden; padding: clamp(12px, 1.6vh, 20px) clamp(14px, 1.6vw, 22px); }
 
 .panel.next { opacity: 0.45; filter: grayscale(0.8); border-color: var(--line); background: none; }
 .panel.next.promoting { opacity: 1; filter: none; border-color: var(--chord-line); background: var(--chord-bg); }
@@ -123,35 +130,35 @@
 .panel.entering { animation: panel-in 450ms ease; }
 @keyframes panel-in { from { opacity: 0; transform: translateY(12px); } }
 
-.panel-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
-.panel-chord { font-size: clamp(2rem, 5cqi, 3.4rem); font-weight: 600; line-height: 1; color: var(--highlight); }
-.panel-sub { flex: 1; min-width: 0; color: var(--muted); }
-.panel-tag { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.panel-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: clamp(8px, 1.4vh, 16px); }
+.panel-chord { font-size: clamp(2.4rem, 6vh, 4.2rem); font-weight: 600; line-height: 1; color: var(--highlight); }
+.panel-sub { flex: 1; min-width: 0; color: var(--muted); font-size: clamp(1rem, 1.8vh, 1.25rem); }
+.panel-tag { color: var(--muted); font-size: 0.95rem; white-space: nowrap; }
 .panel.next .panel-chord { color: var(--fg); }
 
 /* ---------- grid: one row per chord tone, one column per octave ---------- */
 
 .grid {
   display: grid;
-  grid-template-columns: 3.6rem repeat(var(--cols, 3), minmax(0, 1fr));
-  gap: 6px 10px;
+  grid-template-columns: 4.5rem repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: clamp(6px, 0.8vh, 10px) 12px;
   align-items: center;
 }
-.col-head { color: var(--muted); font-size: 0.8rem; text-align: center; }
+.col-head { color: var(--muted); font-size: 0.9rem; text-align: center; }
 
 .tone-label { display: flex; align-items: baseline; gap: 6px; line-height: 1; }
-.tone-label .name { font-size: clamp(1.3rem, 2.6cqi, 1.8rem); font-weight: 600; }
-.tone-label .interval { color: var(--muted); font-size: 0.75rem; }
+.tone-label .name { font-size: clamp(1.6rem, 4vh, 2.6rem); font-weight: 600; }
+.tone-label .interval { color: var(--muted); font-size: 0.85rem; }
 
 /* One line per target: note | mini tuner | cents */
 .cell {
   position: relative;
   display: grid;
-  grid-template-columns: 2.4rem minmax(0, 1fr) 3.8rem;
+  grid-template-columns: 3rem minmax(0, 1fr) 4.6rem;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 5px 10px;
+  gap: 12px;
+  min-height: clamp(40px, 5vh, 56px);
+  padding: 6px 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
@@ -160,19 +167,19 @@
 }
 .cell.empty { border-style: dashed; background: none; opacity: 0.3; }
 
-.cell-note { font-size: 1.05rem; font-weight: 600; color: var(--muted); }
+.cell-note { font-size: clamp(1.1rem, 2.3vh, 1.5rem); font-weight: 600; color: var(--muted); }
 .cell-note sub { font-size: 0.7em; font-weight: 500; vertical-align: baseline; margin-left: 1px; }
-.cell-cents { text-align: right; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cell-cents { text-align: right; color: var(--muted); font-size: clamp(0.85rem, 1.7vh, 1.1rem); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Mini tuner: −50 … +50 cents, tolerance zone in the middle, dot = last landing */
-.gauge { position: relative; height: 14px; }
+.gauge { position: relative; height: 18px; }
 .gauge::before {               /* track */
   content: "";
   position: absolute;
   left: 0; right: 0; top: 50%;
-  height: 4px;
+  height: 5px;
   transform: translateY(-50%);
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--faint);
 }
 .gauge-zone {
@@ -195,14 +202,16 @@
   position: absolute;
   top: 50%;
   left: calc(50% + var(--x, 0) * 1%);
-  width: 11px;
-  height: 11px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background: var(--off);
   visibility: hidden;
 }
-.cell.landed .gauge-dot { visibility: visible; }
+.cell.landed .gauge-dot, .gauge.landed .gauge-dot { visibility: visible; }
+.now-gauge.good .gauge-dot { background: var(--in-tune); }
+.now-gauge.bad .gauge-dot { background: var(--outside); }
 
 /* Hold progress along the bottom edge */
 .cell-hold {

@@ -55,6 +55,7 @@ function startChord() {
   game = new CatchGame(chord, { low, high, tolerance: settings.catchTolerance, holdMs: settings.catchHold });
   tuner.reset();
   renderPanels();
+  renderNow(null);
   renderSequence();
   setFeedback(micRunning() ? 'Play a chord tone and hold it in tune.' : 'Start the microphone to play.');
 }
@@ -249,7 +250,10 @@ function renderClock(now) {
 function renderNow(note) {
   const noteEl = $('now-note');
   const centsEl = $('now-cents');
+  const gauge = $('now-gauge');
+  gauge.style.setProperty('--tol', settings.catchTolerance);
   if (!note) {
+    gauge.className = 'gauge now-gauge';
     noteEl.textContent = '–';
     noteEl.className = 'now-note idle';
     centsEl.textContent = micRunning() ? 'listening…' : '';
@@ -264,6 +268,8 @@ function renderNow(note) {
   noteEl.className = `now-note ${kind}`;
   centsEl.textContent = formatCents(note.cents);
   centsEl.className = `now-cents ${kind}`;
+  gauge.className = `gauge now-gauge landed ${kind}`;
+  gauge.style.setProperty('--x', Math.max(-50, Math.min(50, note.cents)));
 }
 
 function setFeedback(text, kind = '') {

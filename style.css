@@ -58,9 +58,19 @@ button:disabled { cursor: default; opacity: 0.55; }
 .topbar h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
 
 .field { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-.topbar-right { display: flex; align-items: center; gap: 20px; }
-.nav-link { color: var(--highlight); text-decoration: none; font-weight: 500; }
-.nav-link:hover { text-decoration: underline; }
+/* Page menu: one entry per page, the current one highlighted */
+.topnav { display: flex; align-items: stretch; align-self: stretch; gap: 4px; margin-left: -12px; }
+.topnav a {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.topnav a:hover { color: var(--fg); }
+.topnav a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--highlight); }
 
 /* ---------- page layout ----------
    Computer: controls in a fixed-width left column, the display fills the rest and
