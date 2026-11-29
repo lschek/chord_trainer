@@ -210,12 +210,11 @@ function buildPanel(panelChord, targets, role) {
   panel.className = `panel ${role}`;
   const seq = sequence();
   const tag = role !== 'current' ? 'Next' : seq.length > 1 ? `Chord ${index + 1} of ${seq.length}` : '';
-  const names = panelChord.tones.map((t) => pretty(t.name)).join(' · ');
   panel.innerHTML = `
     <div class="panel-inner"><div class="panel-body">
       <div class="panel-head">
         <span class="panel-chord">${pretty(panelChord.root)}${panelChord.type.suffix}</span>
-        <span class="panel-sub">${names} · ${range().name}</span>
+        <span class="panel-sub">${range().name}</span>
         <span class="panel-tag">${tag}</span>
       </div>
       <div class="grid"></div>
