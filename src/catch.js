@@ -57,21 +57,29 @@ let game = null;
 let index = 0;            // position in the sequence
 let nextTimer = null;     // pending switch to the next chord
 let totals = null;        // { start, notes, centsSum } over the whole sequence
-let results = [];         // timed mode: { caught, total } per chord played
+let results = [];         // timed mode: { caught, total } per chord, of the latest pass
+let lastPass = null;      // timed mode with Loop: share of notes caught in the last full pass
 let chordEnd = null;      // timed mode: when the current chord's time is up (ms)
 
 // Timed mode ("1 bar", "2 bars", "4 bars"): each chord lasts that many bars at the
 // metronome's tempo and meter, then the next one comes, caught or not; the result per
 // chord is shown at the end. Default ("Catch all"): a chord stays until every note is caught.
 const timed = () => settings.catchBars > 0;
-function chordDuration() {
+function beatsPerChord() {
   const beats = METERS.find((m) => m.id === settings.meter).accents.length;
-  return settings.catchBars * (beats > 1 ? beats : 4) * 60000 / settings.bpm;
+  return settings.catchBars * (beats > 1 ? beats : 4); // meter "Off" counts as 4/4
 }
+const chordDuration = () => beatsPerChord() * 60000 / settings.bpm;
 
 const sequence = () => settings.catchSequence;
 const pickerChord = () => ({ root: settings.root, type: settings.type });
-const currentSpec = () => (sequence().length ? sequence()[index] : pickerChord());
+/** The chords being played: the list, or the picker's chord when the list is empty. */
+const playlist = () => (sequence().length ? sequence() : [pickerChord()]);
+const currentSpec = () => playlist()[index];
+/** Index of the chord after `i`: wraps around with Loop on, null after the last one otherwise. */
+function after(i) {
+  return i + 1 < playlist().length ? i + 1 : settings.catchLoop ? 0 : null;
+}
 
 /** Start again from the first chord. */
 function restart() {
@@ -79,6 +87,7 @@ function restart() {
   index = 0;
   totals = { start: null, notes: 0, centsSum: 0 };
   results = [];
+  lastPass = null;
   chordEnd = null;
   startChord();
 }
@@ -102,21 +111,23 @@ function startChord() {
 /** Timed mode: the current chord's time is up. */
 function timeUp() {
   results[index] = { caught: game.caughtCount, total: game.targets.length };
-  const isLast = !sequence().length || index === sequence().length - 1;
-  if (!isLast) {
-    const nextEnd = chordEnd + chordDuration(); // stays on the beat, no drift
-    index++;
-    startChord(); // straight away: the next chord's time is already running
-    chordEnd = nextEnd;
-    return;
-  }
+  const next = after(index);
+  const passDone = next === null || next === 0;
   const caught = results.reduce((s, r) => s + r.caught, 0);
   const total = results.reduce((s, r) => s + r.total, 0);
-  renderStrip();
-  stopGame();
-  setFeedback(`Done: ${caught} of ${total} notes caught (${Math.round(100 * caught / total)} %)`,
-    caught === total ? 'done' : 'warn');
-  if (caught === total) fanfare();
+  if (passDone && caught === total) fanfare();
+  if (next === null) {
+    renderStrip();
+    stopGame();
+    setFeedback(`Done: ${caught} of ${total} notes caught (${Math.round(100 * caught / total)} %)`,
+      caught === total ? 'done' : 'warn');
+    return;
+  }
+  if (passDone) lastPass = Math.round(100 * caught / total); // Loop: shown in the strip
+  const nextEnd = chordEnd + chordDuration(); // stays on the beat, no drift
+  index = next;
+  startChord(); // straight away: the next chord's time is already running
+  chordEnd = nextEnd;
 }
 
 function chordDone(now) {
@@ -128,9 +139,9 @@ function chordDone(now) {
   totals.start ??= game.started;
   totals.notes += game.targets.length;
   totals.centsSum += game.accuracy * game.targets.length;
-  const isLast = !sequence().length || index === sequence().length - 1;
+  const next = after(index);
   renderStrip(true);
-  if (isLast) {
+  if (next === null) {
     const avg = (totals.centsSum / totals.notes).toFixed(1);
     const time = formatTime(now - totals.start);
     setFeedback(sequence().length > 1
@@ -139,14 +150,20 @@ function chordDone(now) {
     fanfare();
     return;
   }
-  setFeedback(`All caught! Next: ${symbol(sequence()[index + 1])}`, 'done');
-  chime(chord.tones[0].pc + 60);
+  if (next === 0) { // Loop: the sequence starts again
+    totals = { start: null, notes: 0, centsSum: 0 };
+    setFeedback(`Sequence complete! Again from ${symbol(playlist()[0])}`, 'done');
+    fanfare();
+  } else {
+    setFeedback(`All caught! Next: ${symbol(playlist()[next])}`, 'done');
+    chime(chord.tones[0].pc + 60);
+  }
   nextTimer = setTimeout(() => {
     document.querySelector('.panel.current')?.classList.add('leaving');
     document.querySelector('.panel.next')?.classList.add('promoting');
     document.querySelector('.panel.upcoming')?.classList.add('revealing');
     nextTimer = setTimeout(() => {
-      index++;
+      index = next;
       startChord();
     }, MOVE_UP_MS);
   }, NEXT_CHORD_PAUSE_MS);
@@ -206,10 +223,10 @@ function renderSequence() {
 function renderStrip(currentDone = false) {
   const seq = sequence();
   const items = seq.map((spec, i) => {
-    const result = results[i];
+    const result = i === index ? null : results[i];
     const done = !result && (i < index || (i === index && currentDone));
     const li = document.createElement('li');
-    if (result) { // timed mode: caught / total for each chord played
+    if (result) { // timed mode: caught / total of the latest pass
       li.className = result.caught === result.total ? 'done' : 'partial';
       li.textContent = `${symbol(spec)} ${result.caught}/${result.total}`;
       return li;
@@ -225,6 +242,13 @@ function renderStrip(currentDone = false) {
   preview.className = seq.length ? 'preview' : 'current';
   preview.textContent = symbol(pickerChord());
   preview.title = seq.length ? 'Selected, not added yet' : 'Selected chord';
+  if (settings.catchLoop) {
+    const loop = document.createElement('li');
+    loop.className = 'loop';
+    loop.textContent = lastPass === null ? '↻' : `↻ last pass ${lastPass} %`;
+    loop.title = 'Loop: starts again after the last chord';
+    items.push(loop);
+  }
   $('strip').replaceChildren(...items, preview);
 }
 
@@ -238,11 +262,11 @@ function renderPanels() {
   liveMidi = null;
   const panels = [buildPanel(chord, game.targets, 'current')];
   // The next chord (dimmed) and the one after it (hidden, revealed when moving up).
-  const seq = sequence();
-  for (const [offset, role] of [[1, 'next'], [2, 'upcoming']]) {
-    const spec = seq[index + offset];
-    if (seq.length < 2 || !spec) break;
-    const c = buildChord(spec.root, spec.type);
+  const next = after(index);
+  const upcoming = next === null ? null : after(next);
+  for (const [i, role] of [[next, 'next'], [upcoming, 'upcoming']]) {
+    if (i === null) break;
+    const c = buildChord(playlist()[i].root, playlist()[i].type);
     panels.push(buildPanel(c, catchTargets(c, range().low, range().high), role));
   }
   $('panels').replaceChildren(...panels);
@@ -342,15 +366,28 @@ function setLive(midi) {
   cells.get(midi)?.classList.add('live');
 }
 
-function renderScore() {
+/**
+ * Top right: caught / total notes, or in timed mode the beat of this chord / its beats
+ * (with the notes in the small line below). The bar shows notes caught or time passed.
+ */
+function renderScore(now = performance.now()) {
   const caught = game.caughtCount;
-  $('caught').textContent = caught;
-  $('total').textContent = game.targets.length;
-  if (!(timed() && running())) {
-    document.querySelector('.progress').style.setProperty('--done', caught / game.targets.length);
-  }
+  const total = game.targets.length;
   const acc = game.accuracy;
   $('accuracy').textContent = acc === null ? '– ¢ avg' : `${acc.toFixed(1)} ¢ avg`;
+  const progress = document.querySelector('.progress');
+  if (timed() && chordEnd !== null) {
+    const beats = beatsPerChord();
+    const passed = 1 - Math.max(0, chordEnd - now) / chordDuration();
+    $('caught').textContent = Math.max(1, Math.min(beats, Math.floor(passed * beats) + 1));
+    $('total').textContent = beats;
+    $('clock').textContent = `${caught}/${total} notes`;
+    progress.style.setProperty('--done', Math.max(0, passed));
+    return;
+  }
+  $('caught').textContent = caught;
+  $('total').textContent = total;
+  progress.style.setProperty('--done', caught / total);
 }
 
 function renderClock(now) {
@@ -402,14 +439,14 @@ function analyse() {
   // after it fades, which must not complete a hold.
   const result = game.update(freq != null ? note : null, now);
   setLive(result.target?.midi ?? null);
-  renderClock(now);
   if (timed() && chordEnd !== null) {
-    const left = chordEnd - now;
-    document.querySelector('.progress').style.setProperty('--done', 1 - Math.max(0, left) / chordDuration());
-    if (left <= 0) {
+    renderScore(now);
+    if (now >= chordEnd) {
       timeUp();
       return;
     }
+  } else {
+    renderClock(now);
   }
 
   if (game.done && result.event !== 'caught') return; // keep the result on screen
@@ -608,6 +645,13 @@ $('game-sounds').addEventListener('change', (e) => update('catchGameSounds', e.t
 const refreshRanges = choiceGroup($('ranges'), RANGES.map((r) => ({ label: r.name, value: r.id })), {
   isSelected: (v) => v === settings.catchRange,
   onPick: (v) => { update('catchRange', v); refreshRanges(); restart(); },
+});
+
+$('loop').checked = settings.catchLoop;
+$('loop').addEventListener('change', (e) => {
+  update('catchLoop', e.target.checked);
+  renderPanels(); // the next chord after the last one appears or disappears
+  renderSequence();
 });
 
 const MODES = [{ label: 'Catch all', value: '0' }, { label: '1 bar', value: '1' },

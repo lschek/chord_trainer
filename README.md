@@ -41,8 +41,10 @@ middle third), the big tuner shows what you are playing now in cents. **Test mic
 the microphone (level and tuner) without starting the game. When every note of a chord
 is caught, the next chord moves up. **Mode** chooses how chords advance: **Catch all** (default)
 keeps a chord until every note is caught; **1 / 2 / 4 bars** gives each chord that many
-bars at the metronome's tempo and meter, then moves on, and shows caught / total per chord
-at the end. **Game settings** also switch the chord sound and a
+bars at the metronome's tempo and meter (the counter at the top right shows the beat),
+then moves on, and shows caught / total per chord at the end. **Loop sequence** starts
+again after the last chord, endlessly; in the bar modes the strip shows the latest results
+and the share caught in the last full pass. **Game settings** also switch the chord sound and a
 metronome (both off by default, each with its own volume, only sounding while the game
 runs) and the game sounds (on by default).
 

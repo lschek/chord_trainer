@@ -30,6 +30,7 @@ const SCHEMA = {
   catchGameSounds: { default: true, valid: (v) => typeof v === 'boolean' },
   catchMetronome: { default: false, valid: (v) => typeof v === 'boolean' },
   catchBars:   { default: 0, valid: (v) => [0, 1, 2, 4].includes(v) }, // 0 = catch all, else bars per chord
+  catchLoop:   { default: false, valid: (v) => typeof v === 'boolean' }, // start again after the last chord
   catchSequence: {   // chords to practise back to back: [{ root, type }]
     default: [],
     valid: (v) => Array.isArray(v) && v.length <= 50 && v.every((c) =>

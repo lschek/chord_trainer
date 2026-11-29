@@ -190,6 +190,7 @@
 .strip li.done { color: var(--in-tune); opacity: 1; }
 .strip li.current { background: var(--highlight); color: var(--on-highlight); opacity: 1; }
 .strip li.partial { color: var(--off); opacity: 1; }
+.strip li.loop { padding: 3px 6px; opacity: 1; }
 .strip li.preview { padding: 2px 11px; border: 1px dashed var(--muted); opacity: 0.7; }
 
 /* ---------- chord panels: current, next (dimmed), upcoming (hidden) ----------
